@@ -19,7 +19,7 @@ import { useNavigate } from "react-router";
 import { useAsgardeo } from "@asgardeo/react";
 import { Alert, Box, Button, CircularProgress, Link } from "@wso2/oxygen-ui";
 import { exchangeTokens, type ExchangedTokens, type TokenExchangeRequest } from "@api/tokenExchange";
-import { CSM_BASE_PATH, csmClientId, csmRemoteEntryUrl, csmUrl } from "@config/apiConfig";
+import { CSM_BASE_PATH, csmRemoteEntryUrl, csmUrl } from "@config/apiConfig";
 import { landingPath, landingPathFor } from "@config/landingConfig";
 import { remoteComponent } from "@/remotes/remoteComponent";
 import RemoteBoundary from "@/remotes/RemoteBoundary";
@@ -69,8 +69,9 @@ export default function CsmRemotePage() {
         setAppSwitcherAnchor((current) => (current ? null : anchor)),
       appSwitcherOpen: Boolean(appSwitcherAnchor),
       // CSM's backend only accepts a token issued to CSM, so CSM is given one
-      // exchanged from this app's own. The request is checked first (see
-      // csmTokenRequest). This does not hide this app's own token from CSM: it
+      // exchanged from this app's own. CSM names its own client id, from the
+      // config its deployment serves, so this app holds no copy of it; the
+      // scopes are checked first (see csmTokenRequest). This does not hide this app's own token from CSM: it
       // runs in this page and shares the sign-in session, so it can read that
       // token itself. What the exchange guarantees is on the other side: a
       // backend is only ever sent a token issued for it.
@@ -84,11 +85,10 @@ export default function CsmRemotePage() {
       Back to One WSO2
     </Button>
   );
-  if (!CsmRemote || !csmClientId) {
-    const missing = !CsmRemote ? "ONE_WSO2_CSM_REMOTE_ENTRY_URL" : "ONE_WSO2_CSM_CLIENT_ID";
+  if (!CsmRemote) {
     return (
       <Alert severity="info" action={backLink}>
-        CSM is not connected: {missing} is not set.
+        CSM is not connected: ONE_WSO2_CSM_REMOTE_ENTRY_URL is not set.
       </Alert>
     );
   }

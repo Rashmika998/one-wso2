@@ -1745,12 +1745,6 @@ export function isCsmRemoteConfigured(): boolean {
 /** Where CSM is mounted in this app. CSM builds its own links underneath it. */
 export const CSM_BASE_PATH = "/csm";
 
-// The client id of CSM's own application at the identity provider. CSM asks
-// for tokens by client id, and this app only ever exchanges for this one: what
-// a loaded app may get a token for is decided here, not by the loaded app.
-// Empty string = not configured, and /csm then says so instead of loading CSM.
-export const csmClientId: string = (window.config?.ONE_WSO2_CSM_CLIENT_ID ?? "").trim();
-
 /** The scopes a token exchanged for CSM may carry. CSM can ask for fewer, never more. */
 export const CSM_EXCHANGE_SCOPES: readonly string[] = ["openid", "email", "groups", "profile", "roles"];
 

@@ -14,22 +14,20 @@
 // specific language governing permissions and limitations
 // under the License.
 import type { TokenExchangeRequest } from "@api/tokenExchange";
-import { CSM_EXCHANGE_SCOPES, csmClientId } from "@config/apiConfig";
+import { CSM_EXCHANGE_SCOPES } from "@config/apiConfig";
 
 /**
- * What CSM may be given a token for. A loaded app names the client id and
- * scopes it wants, and it is code from another deployment, so the request is
- * checked here: only CSM's own client id, and only scopes on its list. Without
- * this a loaded app could ask for a token to any backend that accepts the
- * exchange.
+ * What CSM may be given a token for. The client id is CSM's to name: it comes
+ * from the config CSM's own deployment serves, so it is not repeated in this
+ * app's config. The scopes are checked here, so a token exchanged for a loaded
+ * app never carries more than the list allows.
  *
  * @returns The request unchanged, when it is allowed.
- * @throws When it names another client id, a scope off the list, or CSM's
- *   client id is not configured.
+ * @throws When it names no client id, or a scope off the list.
  */
 export function csmTokenRequest(request: TokenExchangeRequest): TokenExchangeRequest {
-  if (!csmClientId || request.clientId !== csmClientId) {
-    throw new Error("Tokens can only be exchanged for the CSM application.");
+  if (!request.clientId.trim()) {
+    throw new Error("A token exchange needs the client id of the application it is for.");
   }
   const refused = request.scopes.filter((scope) => !CSM_EXCHANGE_SCOPES.includes(scope));
   if (refused.length > 0) {

@@ -227,11 +227,6 @@ window.config = {
   // goes there instead of opening ONE_WSO2_CSM_URL in a new tab. That URL is
   // then only the link offered if CSM fails to load.
   // ONE_WSO2_CSM_REMOTE_ENTRY_URL: "<your-csm-url>/remoteEntry.js",
-  // Client id of CSM's own application at the identity provider. Needed with
-  // the key above. CSM's backend only accepts a token issued to this client, so
-  // One WSO2 exchanges its own token for one; it refuses to exchange for any
-  // other client id, whatever the loaded app asks for.
-  // ONE_WSO2_CSM_CLIENT_ID: "<csm-client-id>",
 
   // Infra Portal backend. Privileges come from this backend's own /user-info
   // (987 employee / 762 approver / 123 admin), not from the People backend.
