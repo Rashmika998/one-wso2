@@ -16,7 +16,7 @@
 
 import type { EmbeddedAppConfig } from "@config/microfrontends";
 import { loadRemoteModule } from "./remoteComponent";
-import { embeddedApp, type EmbeddedNavItem } from "./embeddedApp";
+import { embeddedApp } from "./embeddedApp";
 
 const requested = new Set<string>();
 
@@ -32,8 +32,8 @@ export function ensureDefaultNav(app: EmbeddedAppConfig): void {
   loadRemoteModule<{ default?: unknown }>(app.id, app.remoteEntryUrl, "Nav")
     .then(async (module) => {
       if (typeof module.default !== "function") return;
-      const items: unknown = await (module.default as () => Promise<EmbeddedNavItem[]>)();
-      if (Array.isArray(items)) embeddedApp.setDefaultNav(app.id, items as EmbeddedNavItem[]);
+      // Checked by the store: a malformed menu is dropped and the row stays single.
+      embeddedApp.setDefaultNav(app.id, await (module.default as () => Promise<unknown>)());
     })
     .catch((error: unknown) => {
       console.warn(`${app.label}'s menu could not be loaded; the rail lists it as one row.`, error);

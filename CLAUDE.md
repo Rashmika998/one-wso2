@@ -8,11 +8,9 @@ top bar and side rail around it; the app fills the content area and hands One
 App its menu, search results, page titles and account-menu entries. Its backend
 gets a token issued for the app's own client, exchanged from One App's token.
 
-The CSM portal is the first one and is the reference implementation:
-
-- One App side: `webapp/src/config/microfrontends.ts` and `webapp/src/remotes/`.
-- App side: `apps/csm-portal/webapp` in `wso2-open-operations/cs-tools`, mainly
-  `src/remote/` and `src/context/host/HostContext.ts`.
+The CSM portal is the first one. One App's side is
+`webapp/src/config/microfrontends.ts` (the registry) and `webapp/src/remotes/`
+(the page, the shared store, token exchange and the early menu).
 
 ### In One App: one entry and one config key
 
@@ -50,9 +48,10 @@ pins, account menu, theme and token exchange all read `EMBEDDED_APPS`.
 
 ### In the app: what One App expects
 
-The contract is `HostShell` in CSM's `src/context/host/HostContext.ts`. One App's
-side of it is `webapp/src/remotes/embeddedApp.ts` and `EmbeddedAppPage.tsx`, and
-the two are kept in step by hand.
+One App's side of the contract is defined by the types in
+`webapp/src/remotes/embeddedApp.ts` and the props in `EmbeddedAppPage.tsx`. Each
+app declares the same shapes in its own code, since the two are built
+separately; change both together.
 
 - **Build:** `@module-federation/vite` with `name` equal to the registry `id`,
   `filename: "remoteEntry.js"`, and `react`, `react-dom` and `@asgardeo/react`
@@ -65,7 +64,7 @@ the two are kept in step by hand.
   rail can list them before the app is opened.
 - **Config:** load the app's own `config.js` from its own origin with `import()`
   before anything reads `window.config`. Merge it under One App's keys, never
-  over them (see CSM's `src/remote/portalConfig.ts`).
+  over them.
 - **When `host.shell` is present**, draw no header and no sidebar, and fill the
   height you are given (`100%`, not `100dvh`). Instead:
   - `setNav(items)`: the sections this user can open. Paths are inside the app.
@@ -82,7 +81,6 @@ the two are kept in step by hand.
   - Use `getSnapshot().themeName` (an Oxygen UI export name such as
     `"AcrylicOrangeTheme"`) as the theme.
   - Clear what you set (pass `null`) when you unmount.
-  See CSM's `src/remote/HostShellBridge.tsx`.
 - **Tokens:** call `host.getTokens({ clientId, scopes, rejectedToken })` for
   every backend call. The app names its own client id (from its own config);
   One App refuses scopes outside the entry's `exchangeScopes`. Pass the token a

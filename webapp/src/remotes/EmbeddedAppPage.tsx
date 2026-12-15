@@ -20,13 +20,13 @@ import { useAsgardeo } from "@asgardeo/react";
 import { Alert, Box, Button, CircularProgress, Link } from "@wso2/oxygen-ui";
 import { exchangeTokens, type ExchangedTokens, type TokenExchangeRequest } from "@api/tokenExchange";
 import { connectedEmbeddedApps, type EmbeddedAppConfig } from "@config/microfrontends";
-import { landingPath, landingPathFor } from "@config/landingConfig";
 import { THEME_LIBRARY_NAMES } from "@config/themeConfig";
 import { useThemePreference } from "@context/theme/ThemePreferenceContext";
 import WaffleOverlay from "@components/waffle/WaffleOverlay";
 import { remoteComponent } from "./remoteComponent";
 import RemoteBoundary from "./RemoteBoundary";
 import { allowedTokenRequest } from "./tokenRequest";
+import { exitPath } from "./exitPath";
 import {
   embeddedApp,
   type EmbeddedMenuItem,
@@ -38,19 +38,10 @@ import {
 /** Shown in a loaded app as the name of the app it runs inside. */
 const HOST_NAME = "One App";
 
-/**
- * Where "Back to One App" goes: the person's landing page, unless that is the
- * loaded app itself, in which case the link would lead straight back to it.
- */
-function exitPath(app: EmbeddedAppConfig): string {
-  const landing = landingPath();
-  const isApp = landing === app.basePath || landing.startsWith(`${app.basePath}/`);
-  return isApp ? landingPathFor(undefined) : landing;
-}
 
-// What a microfrontend's exposed "App" accepts: the contract in CLAUDE.md
-// ("Adding a microfrontend"), kept in step by hand with the CSM portal's
-// RemoteEntry.tsx and HostContext.ts, since the two are built separately.
+// What a microfrontend's exposed "App" accepts: its base path and this app as
+// its host, the contract in CLAUDE.md ("Adding a microfrontend"). Each app
+// declares the same shape in its own code, since the two are built separately.
 interface RemoteAppProps {
   basename: string;
   host: {

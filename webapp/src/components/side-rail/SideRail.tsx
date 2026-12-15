@@ -227,8 +227,8 @@ function PerspectiveRail({
     [perspectiveApps, embeddedState],
   );
   const sections = useMemo(
-    () => novera?.sections ?? withEmbeddedMenu(active.sections ?? [], menus),
-    [novera?.sections, active.sections, menus],
+    () => novera?.sections ?? withEmbeddedMenu(active.sections ?? [], menus, resolveVisible),
+    [novera?.sections, active.sections, menus, resolveVisible],
   );
 
   // The GRC user guide link, served by the GRC backend rather than carried in

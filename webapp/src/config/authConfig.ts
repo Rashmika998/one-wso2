@@ -206,7 +206,7 @@ declare global {
       // as `ONE_WSO2_MICROFRONTENDS.csm`, which wins when both are set.
       ONE_WSO2_CSM_REMOTE_ENTRY_URL?: string;
       // Apps loaded inside this one from their own deployment: app id (an entry
-      // of EMBEDDED_APPS in apiConfig.ts) → URL of its remoteEntry.js. Optional;
+      // of EMBEDDED_APPS in microfrontends.ts) → URL of its remoteEntry.js. Optional;
       // an app without an address shows a "not connected" page.
       ONE_WSO2_MICROFRONTENDS?: Record<string, string>;
       // Base URL for the infra-portal Ballerina backend. Optional — when

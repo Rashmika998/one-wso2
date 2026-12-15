@@ -17,11 +17,11 @@
 import { useSyncExternalStore, type ComponentType } from "react";
 
 // What a microfrontend (an app loaded from its own deployment, see EMBEDDED_APPS
-// in apiConfig.ts) hands this app while it runs inside this app's top bar and
-// side menu. One app's page is open at a time; `activeAppId` says whose the
-// live entries are. The types are this app's side of the `HostShell` contract
-// described in CLAUDE.md, kept in step by hand with the CSM portal's
-// HostContext.ts, since the two are built separately.
+// in microfrontends.ts) hands this app while it runs inside this app's top bar
+// and side menu. One app's page is open at a time; `activeAppId` says whose the
+// live entries are. These types define One WSO2's side of the embedded-app host
+// contract described in CLAUDE.md ("Adding a microfrontend"). Each app declares
+// the same shapes in its own code, since the two are built separately.
 
 /** An icon One App can draw; both apps use the same icon library. */
 export type EmbeddedIcon = ComponentType<{ size?: number | string }>;
@@ -35,15 +35,17 @@ export interface EmbeddedNavItem {
   preview?: boolean;
 }
 
-export type EmbeddedSearchResultKind =
-  | "case"
-  | "incident"
-  | "change_request"
-  | "problem"
-  | "conversation"
-  | "pinned"
-  | "recent"
-  | "page";
+export const EMBEDDED_SEARCH_RESULT_KINDS = [
+  "case",
+  "incident",
+  "change_request",
+  "problem",
+  "conversation",
+  "pinned",
+  "recent",
+  "page",
+] as const;
+export type EmbeddedSearchResultKind = (typeof EMBEDDED_SEARCH_RESULT_KINDS)[number];
 
 /** One result of an app's own search. `path` is inside the app, without its base path. */
 export interface EmbeddedSearchResult {
@@ -107,6 +109,77 @@ export interface EmbeddedState {
   view: EmbeddedView;
 }
 
+// ── Checking what an app hands over ─────────────────────────────────────────
+//
+// The app is code from another deployment, and the rail, the search dropdown
+// and the account menu render what it sends outside any page error boundary.
+// A malformed entry would take the whole shell down with it, so nothing is
+// stored without being checked: a menu with any bad item is dropped (the app
+// keeps its single rail row), and bad search results or menu entries are left
+// out one by one.
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** A component React can render: a function, or an object such as memo/forwardRef. */
+function isIconOrAbsent(value: unknown): boolean {
+  return value === undefined || typeof value === "function" || isRecord(value);
+}
+
+function isNavItem(value: unknown): value is EmbeddedNavItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.label === "string" &&
+    typeof value.path === "string" &&
+    isIconOrAbsent(value.icon)
+  );
+}
+
+/**
+ * An app's menu, when every item is well formed; otherwise null, so the app
+ * keeps its single rail row rather than a menu with holes in it.
+ */
+export function validNavItems(value: unknown): EmbeddedNavItem[] | null {
+  if (!Array.isArray(value) || !value.every(isNavItem)) return null;
+  return value;
+}
+
+function isSearchResult(value: unknown): value is EmbeddedSearchResult {
+  return (
+    isRecord(value) &&
+    typeof value.key === "string" &&
+    typeof value.label === "string" &&
+    typeof value.path === "string" &&
+    (value.sublabel === undefined || typeof value.sublabel === "string") &&
+    (EMBEDDED_SEARCH_RESULT_KINDS as readonly unknown[]).includes(value.kind)
+  );
+}
+
+/** The well-formed part of an app's search results, or null when there is no usable answer. */
+export function validSearchResults(value: unknown): EmbeddedSearchResults | null {
+  if (!isRecord(value) || typeof value.query !== "string" || !Array.isArray(value.results)) return null;
+  return { query: value.query, loading: value.loading === true, results: value.results.filter(isSearchResult) };
+}
+
+function isMenuItem(value: unknown): value is EmbeddedMenuItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.label === "string" &&
+    typeof value.onSelect === "function" &&
+    isIconOrAbsent(value.icon)
+  );
+}
+
+/** The well-formed account-menu entries, or null when there are none. */
+export function validMenuItems(value: unknown): EmbeddedMenuItem[] | null {
+  if (!Array.isArray(value)) return null;
+  const items = value.filter(isMenuItem);
+  return items.length > 0 ? items : null;
+}
+
 let state: EmbeddedState = {
   activeAppId: null,
   modes: {},
@@ -140,14 +213,17 @@ export const embeddedApp = {
   setMode: (appId: string, mode: EmbedMode) => {
     if (state.modes[appId] !== mode) update({ modes: { ...state.modes, [appId]: mode } });
   },
-  setNav: (nav: EmbeddedNavItem[] | null) => update({ nav }),
-  setDefaultNav: (appId: string, items: EmbeddedNavItem[]) =>
-    update({ defaultNavs: { ...state.defaultNavs, [appId]: items } }),
-  setSearch: (search: EmbeddedSearchResults | null) => update({ search, searchable: true }),
+  setNav: (nav: EmbeddedNavItem[] | null) => update({ nav: validNavItems(nav) }),
+  setDefaultNav: (appId: string, items: unknown) => {
+    const valid = validNavItems(items);
+    if (valid) update({ defaultNavs: { ...state.defaultNavs, [appId]: valid } });
+  },
+  // Any call, even null, says the app answers searches (see `searchable`).
+  setSearch: (search: EmbeddedSearchResults | null) => update({ search: validSearchResults(search), searchable: true }),
   setPageTitle: (pageTitle: string | null) => {
     if (state.pageTitle !== pageTitle) update({ pageTitle });
   },
-  setAccountMenu: (accountMenu: EmbeddedMenuItem[] | null) => update({ accountMenu }),
+  setAccountMenu: (accountMenu: EmbeddedMenuItem[] | null) => update({ accountMenu: validMenuItems(accountMenu) }),
   setActionsSlot: (actionsSlot: HTMLElement | null) => {
     if (state.view.actionsSlot !== actionsSlot) update({ view: { ...state.view, actionsSlot } });
   },

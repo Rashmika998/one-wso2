@@ -19,7 +19,12 @@ import type { EmbeddedNavItem } from "@/remotes/embeddedApp";
 
 /** A loaded app's menu, with where the app is mounted. */
 export interface EmbeddedMenu {
+  /** Where the app is mounted in this app ("/csm"); its rail row routes here. */
   basePath: string;
+  /**
+   * The app's top-level sections. Each item's `path` is inside the app, without
+   * `basePath` ("/dashboard"); the rail joins the two ("/csm/dashboard").
+   */
   items: readonly EmbeddedNavItem[];
 }
 
@@ -29,19 +34,25 @@ export interface EmbeddedMenu {
  * sections, the way Echo is a group under Sales. An app whose menu is not known
  * yet keeps its single row.
  *
+ * A row the caller cannot see stays as it is (and so stays hidden): the rail
+ * checks a group only through its rows, and the group's rows are new ids no
+ * visibility rule names, so turning a hidden row into a group would show it.
+ *
  * @param sections - The perspective's rail sections.
  * @param menus - The menus known so far, each with its app's base path.
- * @returns The sections, with each known app's row as a group.
+ * @param canShow - Whether the caller may see a row (the rail's own check).
+ * @returns The sections, with each known, visible app's row as a group.
  */
 export function withEmbeddedMenu(
   sections: readonly PerspectiveSection[],
   menus: readonly EmbeddedMenu[],
+  canShow: (section: PerspectiveSection) => boolean = () => true,
 ): PerspectiveSection[] {
   const known = menus.filter((menu) => menu.items.length > 0);
   if (known.length === 0) return [...sections];
   return sections.map((section) => {
     const menu = known.find((m) => m.basePath === section.path);
-    return !menu
+    return !menu || !canShow(section)
       ? section
       : {
           id: section.id,

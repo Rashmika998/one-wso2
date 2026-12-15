@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 import { describe, expect, it } from "vitest";
-import { embeddedApp } from "./embeddedApp";
+import { embeddedApp, validMenuItems, validNavItems, validSearchResults } from "./embeddedApp";
 
 describe("embeddedApp", () => {
   it("offers an app's search only once the app has answered one", () => {
@@ -30,5 +30,48 @@ describe("embeddedApp", () => {
     embeddedApp.setActiveApp(null);
     embeddedApp.setActiveApp("other");
     expect(embeddedApp.getState().searchable).toBe(false);
+  });
+});
+
+describe("checking what an app hands over", () => {
+  const item = { id: "dashboard", label: "Dashboards", path: "/dashboard" };
+
+  it("keeps a menu whose every item is well formed", () => {
+    expect(validNavItems([item])).toEqual([item]);
+  });
+
+  it("drops the whole menu for a null item or one missing a field", () => {
+    expect(validNavItems([null])).toBeNull();
+    expect(validNavItems([item, { id: "x", label: "No path" }])).toBeNull();
+    expect(validNavItems("not a list")).toBeNull();
+  });
+
+  it("never stores a malformed menu, live or listed early", () => {
+    embeddedApp.setActiveApp("csm");
+    embeddedApp.setNav([null] as never);
+    expect(embeddedApp.getState().nav).toBeNull();
+    embeddedApp.setDefaultNav("csm", [null]);
+    expect(embeddedApp.getState().defaultNavs.csm).toBeUndefined();
+    embeddedApp.setDefaultNav("csm", [item]);
+    expect(embeddedApp.getState().defaultNavs.csm).toEqual([item]);
+  });
+
+  it("leaves out search results it cannot show, keeping the rest", () => {
+    const good = { key: "c1", kind: "case", label: "CS1", path: "/cases/1" };
+    const checked = validSearchResults({
+      query: "cs",
+      loading: false,
+      results: [good, null, { key: "x", kind: "unknown-kind", label: "X", path: "/x" }],
+    });
+    expect(checked).toEqual({ query: "cs", loading: false, results: [good] });
+    expect(validSearchResults({ results: [] })).toBeNull();
+  });
+
+  it("keeps only account-menu entries with a label and an action", () => {
+    const onSelect = () => {};
+    expect(validMenuItems([{ id: "p", label: "Profile", onSelect }, { id: "q", label: "No action" }])).toEqual([
+      { id: "p", label: "Profile", onSelect },
+    ]);
+    expect(validMenuItems([{ id: "q", label: "No action" }])).toBeNull();
   });
 });

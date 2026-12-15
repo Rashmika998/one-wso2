@@ -125,6 +125,11 @@ export default function TopBar({
   const offersEmbeddedSearch = inEmbeddedApp && embeddedSearchable;
   const [embeddedScoped, setEmbeddedScoped] = useState(true);
   const searchingEmbedded = offersEmbeddedSearch && embeddedScoped;
+  // The rows change with the scope, so a highlighted row would now point at a different one.
+  const changeEmbeddedScope = (scoped: boolean): void => {
+    setEmbeddedScoped(scoped);
+    setActiveIndex(-1);
+  };
   // The element the app draws its own buttons into (a callback ref: it is told when the element appears and goes).
   const embeddedActionsRef = useCallback((el: HTMLElement | null) => embeddedApp.setActionsSlot(el), []);
   // The full-screen search, for phones only: there the search field is hidden
@@ -447,7 +452,7 @@ export default function TopBar({
                   );
                 } else if (e.key === "Backspace" && !searchQuery && searchingEmbedded) {
                   // On an empty box, Backspace removes the app's chip: search every app.
-                  setEmbeddedScoped(false);
+                  changeEmbeddedScope(false);
                 } else if (e.key === "Escape") {
                   // Clears and closes the suggestions; focus stays in the field, so typing can carry on.
                   setSearchQuery("");
@@ -480,7 +485,7 @@ export default function TopBar({
                 aria-label={`Searching ${embeddedName} first. Remove to search all apps.`}
                 onDelete={(e) => {
                   e.stopPropagation();
-                  setEmbeddedScoped(false);
+                  changeEmbeddedScope(false);
                   inputRef.current?.focus();
                 }}
                 sx={{ flexShrink: 0, height: 22, fontWeight: 600 }}
@@ -494,7 +499,7 @@ export default function TopBar({
                 aria-label={`Search ${embeddedName} first`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setEmbeddedScoped(true);
+                  changeEmbeddedScope(true);
                   inputRef.current?.focus();
                 }}
                 sx={{ flexShrink: 0, height: 22, fontWeight: 600, opacity: 0.6, "&:hover": { opacity: 1 } }}

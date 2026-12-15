@@ -246,7 +246,7 @@ window.config = {
   // then only the link offered if CSM fails to load.
   // ONE_WSO2_CSM_REMOTE_ENTRY_URL: "<your-csm-url>/remoteEntry.js",
   //
-  // Every app loaded this way, by its id in EMBEDDED_APPS (apiConfig.ts): the
+  // Every app loaded this way, by its id in EMBEDDED_APPS (microfrontends.ts): the
   // remoteEntry.js its deployment serves. CSM can be given here instead of the
   // key above. See "Adding a microfrontend" in CLAUDE.md.
   // ONE_WSO2_MICROFRONTENDS: {

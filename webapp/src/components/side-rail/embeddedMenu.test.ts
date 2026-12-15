@@ -53,4 +53,10 @@ describe("withEmbeddedMenu", () => {
     ]);
     expect(other).toBe(otherRow);
   });
+
+  it("leaves a row the caller cannot see as it is, so it stays hidden", () => {
+    const menus = [{ basePath: "/csm", items: [{ id: "dashboard", label: "Dashboards", path: "/dashboard" }] }];
+    const [row] = withEmbeddedMenu([csmRow], menus, () => false);
+    expect(row).toBe(csmRow);
+  });
 });
