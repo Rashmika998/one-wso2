@@ -22,25 +22,43 @@ import { loadRemote, registerRemotes } from "@module-federation/runtime";
 // environment without a rebuild.
 const registered = new Set<string>();
 
+/** Registers a remote once, by name, at the address of its remoteEntry.js. */
+function register(name: string, entry: string): void {
+  if (registered.has(name)) return;
+  registerRemotes([{ name, entry, type: "module" }]);
+  registered.add(name);
+}
+
+/**
+ * One module another deployment exposes, for something other than a component
+ * (CSM's menu, say). Fetched on the first call; later calls reuse it.
+ */
+export async function loadRemoteModule<T>(name: string, entry: string, expose: string): Promise<T> {
+  register(name, entry);
+  const loaded = await loadRemote<T>(`${name}/${expose}`);
+  if (!loaded) throw new Error(`Remote "${name}" does not expose "${expose}".`);
+  return loaded;
+}
+
 /**
  * A lazy component served by another deployment.
  *
  * `entry` is the URL of that deployment's remoteEntry.js and `expose` is the
  * name it publishes the component under. Nothing is fetched until the
- * component first renders.
+ * component first renders. `onLoad` is handed the loaded module once, before
+ * the component renders, for the other things it exports.
  */
 export function remoteComponent<P extends object>(
   name: string,
   entry: string,
   expose: string,
+  onLoad?: (module: Record<string, unknown>) => void,
 ): LazyExoticComponent<ComponentType<P>> {
   return lazy(async () => {
-    if (!registered.has(name)) {
-      registerRemotes([{ name, entry, type: "module" }]);
-      registered.add(name);
-    }
+    register(name, entry);
     const loaded = await loadRemote<{ default: ComponentType<P> }>(`${name}/${expose}`);
     if (!loaded?.default) throw new Error(`Remote "${name}" does not expose "${expose}".`);
+    onLoad?.(loaded as unknown as Record<string, unknown>);
     return loaded;
   });
 }

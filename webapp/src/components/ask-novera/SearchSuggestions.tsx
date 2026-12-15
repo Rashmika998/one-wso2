@@ -14,11 +14,23 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import type { JSX, MouseEvent } from "react";
+import type { ComponentType, JSX, MouseEvent } from "react";
 import { Box, Paper, Typography } from "@wso2/oxygen-ui";
 // @mui/material is already a direct dependency (see WaffleOverlay).
 import Popper, { type PopperProps } from "@mui/material/Popper";
-import { SearchIcon, SparklesIcon } from "@wso2/oxygen-ui-icons-react";
+import {
+  BugIcon,
+  FileTextIcon,
+  GitPullRequestIcon,
+  HistoryIcon,
+  LayoutDashboardIcon,
+  MessageSquareIcon,
+  PinIcon,
+  SearchIcon,
+  SparklesIcon,
+  TriangleAlertIcon,
+} from "@wso2/oxygen-ui-icons-react";
+import type { EmbeddedSearchResultKind } from "@/remotes/embeddedApp";
 import AppChip from "./AppChip";
 import AppIconBadge from "./AppIconBadge";
 import { suggestionDomId, type Suggestion } from "./suggestionRows";
@@ -44,6 +56,18 @@ const MODIFIERS: NonNullable<PopperProps["modifiers"]> = [
   },
 ];
 
+/** Icon and name of each kind of result CSM's search hands back. */
+const EMBEDDED_KINDS: Record<EmbeddedSearchResultKind, { icon: ComponentType<{ size?: number }>; name: string }> = {
+  case: { icon: FileTextIcon, name: "Case" },
+  incident: { icon: TriangleAlertIcon, name: "Incident" },
+  change_request: { icon: GitPullRequestIcon, name: "Change request" },
+  problem: { icon: BugIcon, name: "Problem" },
+  conversation: { icon: MessageSquareIcon, name: "Conversation" },
+  pinned: { icon: PinIcon, name: "Pinned" },
+  recent: { icon: HistoryIcon, name: "Recent" },
+  page: { icon: LayoutDashboardIcon, name: "Page" },
+};
+
 interface Props {
   /** The top-bar search field it hangs from. */
   anchorEl: HTMLElement | null;
@@ -56,6 +80,10 @@ interface Props {
   listId: string;
   onHover: (index: number) => void;
   onPick: (suggestion: Suggestion) => void;
+  /** Heading for the results of the app loaded inside One WSO2 ("In CSM"); none when it is not searched. */
+  embeddedLabel?: string;
+  /** True while that app's search is still running. */
+  embeddedLoading?: boolean;
 }
 
 /**
@@ -78,7 +106,10 @@ export default function SearchSuggestions({
   listId,
   onHover,
   onPick,
+  embeddedLabel,
+  embeddedLoading = false,
 }: Props): JSX.Element {
+  const embedded = suggestions.filter((s) => s.kind === "embedded");
   const best = suggestions.find((s) => s.kind === "best");
   const screens = suggestions.filter((s) => s.kind === "screen");
   const rowProps = (s: Suggestion) => {
@@ -128,6 +159,36 @@ export default function SearchSuggestions({
         sx={{ borderRadius: "12px", overflow: "hidden", border: 1, borderColor: "divider", py: 0.5 }}
       >
         <Box component="ul" id={listId} role="listbox" aria-label="Search suggestions" sx={{ listStyle: "none", m: 0, p: 0 }}>
+          {/* First, when the search is inside an app loaded here: that app's own results. */}
+          {embeddedLabel ? overline(embeddedLabel) : null}
+          {embedded.map((s) => {
+            if (!s.embedded) return null;
+            const meta = EMBEDDED_KINDS[s.embedded.kind];
+            return (
+              <Box component="li" key={s.id} {...rowProps(s)} sx={rowSx(suggestions.indexOf(s))}>
+                <Box sx={{ display: "grid", placeItems: "center", width: 32, flexShrink: 0, color: "primary.main" }}>
+                  <meta.icon size={16} />
+                </Box>
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography noWrap sx={{ fontSize: 13.5, fontWeight: 500 }}>
+                    {s.embedded.label}
+                  </Typography>
+                  {s.embedded.sublabel ? (
+                    <Typography noWrap sx={{ fontSize: 12, color: "text.secondary" }}>
+                      {s.embedded.sublabel}
+                    </Typography>
+                  ) : null}
+                </Box>
+                <Typography sx={{ fontSize: 12, color: "text.secondary", flexShrink: 0 }}>{meta.name}</Typography>
+              </Box>
+            );
+          })}
+          {embeddedLabel && embedded.length === 0 ? (
+            <Box component="li" role="presentation" sx={{ px: 2, py: 1.25, color: "text.secondary", fontSize: 13.5 }}>
+              {embeddedLoading ? "Searching…" : <>Nothing found for &ldquo;{query.trim()}&rdquo;</>}
+            </Box>
+          ) : null}
+          {embeddedLabel ? overline("Everything else") : null}
           {best?.entry ? (
             <>
               {overline("Best Match")}

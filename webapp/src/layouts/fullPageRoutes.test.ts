@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
+import { isEdgeToEdgeLocation, isEmbeddedAppLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
 
 describe("isFullPageLocation", () => {
   it("drops the shell for an entry read as an article", () => {
@@ -27,15 +27,22 @@ describe("isFullPageLocation", () => {
     expect(isFullPageLocation({ pathname: "/knowledge/today-i-learned/abc", search: "?view=other" })).toBe(false);
   });
 
-  it("drops the shell for CSM and every page under it", () => {
-    expect(isFullPageLocation({ pathname: "/csm", search: "" })).toBe(true);
-    expect(isFullPageLocation({ pathname: "/csm/", search: "" })).toBe(true);
-    expect(isFullPageLocation({ pathname: "/csm/cases/123", search: "?tab=activity" })).toBe(true);
+  it("keeps the shell for CSM, which fills it instead", () => {
+    expect(isFullPageLocation({ pathname: "/csm", search: "" })).toBe(false);
+    expect(isFullPageLocation({ pathname: "/csm/cases/123", search: "?tab=activity" })).toBe(false);
+  });
+});
+
+describe("isEmbeddedAppLocation", () => {
+  it("is CSM and every page under it", () => {
+    expect(isEmbeddedAppLocation({ pathname: "/csm" })).toBe(true);
+    expect(isEmbeddedAppLocation({ pathname: "/csm/" })).toBe(true);
+    expect(isEmbeddedAppLocation({ pathname: "/csm/cases/123" })).toBe(true);
   });
 
-  it("keeps it for a path that only starts with the same letters", () => {
-    expect(isFullPageLocation({ pathname: "/csmx", search: "" })).toBe(false);
-    expect(isFullPageLocation({ pathname: "/customer-success", search: "" })).toBe(false);
+  it("is not a path that only starts with the same letters", () => {
+    expect(isEmbeddedAppLocation({ pathname: "/csmx" })).toBe(false);
+    expect(isEmbeddedAppLocation({ pathname: "/customer-success" })).toBe(false);
   });
 
   it("keeps it everywhere else, even with the same parameter", () => {

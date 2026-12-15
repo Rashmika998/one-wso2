@@ -202,8 +202,13 @@ declare global {
       ONE_WSO2_OTHER_APP_GROUPS?: Record<string, string[]>;
 
       // URL of the remoteEntry.js served by the CSM deployment. Optional —
-      // when set, /csm renders CSM inside this app. See apiConfig.ts.
+      // when set, /csm renders CSM inside this app. See apiConfig.ts. The same
+      // as `ONE_WSO2_MICROFRONTENDS.csm`, which wins when both are set.
       ONE_WSO2_CSM_REMOTE_ENTRY_URL?: string;
+      // Apps loaded inside this one from their own deployment: app id (an entry
+      // of EMBEDDED_APPS in apiConfig.ts) → URL of its remoteEntry.js. Optional;
+      // an app without an address shows a "not connected" page.
+      ONE_WSO2_MICROFRONTENDS?: Record<string, string>;
       // Base URL for the infra-portal Ballerina backend. Optional — when
       // absent, Infra Portal shows a "not connected" state and makes no
       // requests. Privileges on this service (987 / 762 / 123) are not

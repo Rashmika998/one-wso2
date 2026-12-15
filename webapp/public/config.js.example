@@ -245,6 +245,13 @@ window.config = {
   // goes there instead of opening ONE_WSO2_CSM_URL in a new tab. That URL is
   // then only the link offered if CSM fails to load.
   // ONE_WSO2_CSM_REMOTE_ENTRY_URL: "<your-csm-url>/remoteEntry.js",
+  //
+  // Every app loaded this way, by its id in EMBEDDED_APPS (apiConfig.ts): the
+  // remoteEntry.js its deployment serves. CSM can be given here instead of the
+  // key above. See "Adding a microfrontend" in CLAUDE.md.
+  // ONE_WSO2_MICROFRONTENDS: {
+  //   csm: "<your-csm-url>/remoteEntry.js",
+  // },
 
   // Infra Portal backend. Privileges come from this backend's own /user-info
   // (987 employee / 762 approver / 123 admin), not from the People backend.

@@ -15,28 +15,31 @@
 // under the License.
 import { describe, expect, it } from "vitest";
 
-import { csmTokenRequest } from "./csmTokenRequest";
+import { allowedTokenRequest } from "./tokenRequest";
 
-describe("csmTokenRequest", () => {
+const app = { label: "CSM Portal", exchangeScopes: ["openid", "email", "groups", "profile", "roles"] };
+const check = (request: Parameters<typeof allowedTokenRequest>[0]) => allowedTokenRequest(request, app);
+
+describe("allowedTokenRequest", () => {
   it("lets through the client id CSM names, with scopes on the list", () => {
     const request = { clientId: "csm-client", scopes: ["openid", "email", "groups", "profile", "roles"] };
-    expect(csmTokenRequest(request)).toBe(request);
-    expect(csmTokenRequest({ clientId: "csm-client", scopes: ["openid"] })).toMatchObject({ scopes: ["openid"] });
+    expect(check(request)).toBe(request);
+    expect(check({ clientId: "csm-client", scopes: ["openid"] })).toMatchObject({ scopes: ["openid"] });
   });
 
   it("keeps the token a backend refused, so it is not handed back", () => {
-    expect(csmTokenRequest({ clientId: "csm-client", scopes: ["openid"], rejectedToken: "old" }).rejectedToken).toBe(
+    expect(check({ clientId: "csm-client", scopes: ["openid"], rejectedToken: "old" }).rejectedToken).toBe(
       "old",
     );
   });
 
   it("refuses a request that names no client id", () => {
-    expect(() => csmTokenRequest({ clientId: "", scopes: ["openid"] })).toThrow(/client id/);
-    expect(() => csmTokenRequest({ clientId: "   ", scopes: ["openid"] })).toThrow(/client id/);
+    expect(() => check({ clientId: "", scopes: ["openid"] })).toThrow(/client id/);
+    expect(() => check({ clientId: "   ", scopes: ["openid"] })).toThrow(/client id/);
   });
 
   it("refuses a scope that is not on CSM's list, and names it", () => {
-    expect(() => csmTokenRequest({ clientId: "csm-client", scopes: ["openid", "internal_org_user_mgt_list"] })).toThrow(
+    expect(() => check({ clientId: "csm-client", scopes: ["openid", "internal_org_user_mgt_list"] })).toThrow(
       /internal_org_user_mgt_list/,
     );
   });

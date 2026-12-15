@@ -16,7 +16,7 @@
 
 import { matchPath } from "react-router";
 import { NOVERA_PATH } from "@features/novera/noveraApp";
-import { CSM_BASE_PATH } from "@config/apiConfig";
+import { embeddedAppForPath } from "@config/microfrontends";
 import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticleView";
 
 /**
@@ -26,16 +26,25 @@ import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticle
  * and the session-expired prompt.
  *
  * Today that is a Today I Learned entry read as an article
- * (`/knowledge/today-i-learned/<id>?view=article`), and CSM (`/csm` and
- * everything under it), which is loaded from its own deployment and draws its
- * own header and sidebar.
+ * (`/knowledge/today-i-learned/<id>?view=article`). A microfrontend is one
+ * too, but only when its build cannot fill this shell: see isEmbeddedAppLocation.
  */
 export function isFullPageLocation(location: { pathname: string; search: string }): boolean {
-  if (matchPath(`${CSM_BASE_PATH}/*`, location.pathname) !== null) return true;
   return (
     matchPath(`${TIL_FEED_PATH}/:id`, location.pathname) !== null &&
     isTilArticleSearch(location.search)
   );
+}
+
+/**
+ * Where an app loaded from its own deployment (EMBEDDED_APPS; CSM at `/csm`)
+ * fills this shell. The top bar and the rail stay; the app takes the rest edge
+ * to edge, with no padding or footer around it, and hands the rail its own
+ * menu. A build that predates this draws its own header and sidebar, and is
+ * then given the whole page instead (see embeddedApp's `modes`).
+ */
+export function isEmbeddedAppLocation(location: { pathname: string }): boolean {
+  return embeddedAppForPath(location.pathname) !== undefined;
 }
 
 /**

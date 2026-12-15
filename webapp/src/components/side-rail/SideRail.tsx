@@ -14,10 +14,17 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { useMemo, useState, type JSX, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type JSX, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Badge, Box, GlobalStyles, Link, List, Sidebar, Typography, useSidebar } from "@wso2/oxygen-ui";
-import { ArrowUpRightIcon, BookOpenIcon, ExternalLinkIcon, SettingsIcon } from "@wso2/oxygen-ui-icons-react";
+import {
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  ExternalLinkIcon,
+  SettingsIcon,
+} from "@wso2/oxygen-ui-icons-react";
 import { Link as RouterLink, matchPath, useLocation, useNavigate } from "react-router";
 import ScreenBadgeLabel from "@components/screen-badge/ScreenBadgeLabel";
 import { screenBadgePillSx, VISUALLY_HIDDEN_SX } from "@components/screen-badge/screenBadgeSx";
@@ -37,6 +44,12 @@ import {
 } from "./railBadge";
 import { usePerspectiveVisibility } from "./usePerspectiveVisibility";
 import { useRailBadges } from "./useRailBadges";
+import { withEmbeddedMenu } from "./embeddedMenu";
+import { useEmbeddedApp } from "@/remotes/embeddedApp";
+import { ensureDefaultNav } from "@/remotes/defaultNav";
+import { menuFor } from "@/remotes/embeddedApp";
+import { connectedEmbeddedApps } from "@config/microfrontends";
+import type { EmbeddedMenu } from "./embeddedMenu";
 
 // Context-sensitive left rail, built on Oxygen's compound `Sidebar`.
 //
@@ -60,6 +73,8 @@ import { useRailBadges } from "./useRailBadges";
 
 interface SideRailProps {
   collapsed: boolean;
+  /** Collapses or expands the rail, from the button at its foot; no button without it. */
+  onToggleCollapsed?: () => void;
 }
 
 /** Id for the perspective's own landing route. */
@@ -67,6 +82,8 @@ const OVERVIEW_ID = "perspective-overview";
 /** Footer row, outside any perspective — it is a global page, not a section. */
 const SETTINGS_ID = "settings";
 const SETTINGS_PATH = "/settings";
+/** Footer row that collapses or expands the rail. It took the top bar's menu button's place. */
+const COLLAPSE_ID = "rail-collapse";
 
 // Left padding for a sub-item, so its label lines up with its parent's label
 // rather than with the parent's icon.
@@ -151,25 +168,29 @@ const BADGED_LABEL_SX = { ...ELLIPSIS_SX, mr: 1 } as const;
 /**
  * The left rail of the active perspective. Novera's rows are its saved chats,
  * known only at runtime, so its rail is built by useNoveraRail; every other
- * app's comes from the registry.
+ * app's comes from the registry, with any loaded app's own menu in it.
  */
-export default function SideRail({ collapsed }: SideRailProps): JSX.Element {
+export default function SideRail({ collapsed, onToggleCollapsed }: SideRailProps): JSX.Element {
   const active = useActivePerspective();
   return active.key === NOVERA_PERSPECTIVE_KEY ? (
-    <NoveraSideRail collapsed={collapsed} />
+    <NoveraSideRail collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} />
   ) : (
-    <PerspectiveRail collapsed={collapsed} />
+    <PerspectiveRail collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} />
   );
 }
 
 /** Novera's rail: New chat, then the saved chats grouped by day. */
-function NoveraSideRail({ collapsed }: SideRailProps): JSX.Element {
+function NoveraSideRail({ collapsed, onToggleCollapsed }: SideRailProps): JSX.Element {
   const rail = useNoveraRail();
-  return <PerspectiveRail collapsed={collapsed} novera={rail} />;
+  return <PerspectiveRail collapsed={collapsed} onToggleCollapsed={onToggleCollapsed} novera={rail} />;
 }
 
 /** The left rail of the active perspective: its overview, its sections with their badges, and Settings. */
-function PerspectiveRail({ collapsed, novera }: SideRailProps & { novera?: NoveraRail }): JSX.Element {
+function PerspectiveRail({
+  collapsed,
+  onToggleCollapsed,
+  novera,
+}: SideRailProps & { novera?: NoveraRail }): JSX.Element {
   const active = useActivePerspective();
   const navigate = useNavigate();
   const location = useLocation();
@@ -185,7 +206,30 @@ function PerspectiveRail({ collapsed, novera }: SideRailProps & { novera?: Nover
 
   // Memoised because `?? []` would otherwise hand a fresh array to the
   // dependency lists below on every render, defeating both useMemos.
-  const sections = useMemo(() => novera?.sections ?? active.sections ?? [], [novera?.sections, active.sections]);
+  // Apps loaded from their own deployment that this perspective lists: each
+  // one's row becomes a group of its own menu, as soon as that is known (the
+  // live menu while the app runs, else the one its deployment lists; see
+  // defaultNav). Fetched when the perspective is shown.
+  const perspectiveApps = useMemo(
+    () => connectedEmbeddedApps.filter((app) => app.perspective === active.key),
+    [active.key],
+  );
+  useEffect(() => {
+    for (const app of perspectiveApps) ensureDefaultNav(app);
+  }, [perspectiveApps]);
+  const embeddedState = useEmbeddedApp((s) => s);
+  const menus = useMemo<EmbeddedMenu[]>(
+    () =>
+      perspectiveApps.flatMap((app) => {
+        const items = menuFor(embeddedState, app.id);
+        return items ? [{ basePath: app.basePath, items }] : [];
+      }),
+    [perspectiveApps, embeddedState],
+  );
+  const sections = useMemo(
+    () => novera?.sections ?? withEmbeddedMenu(active.sections ?? [], menus),
+    [novera?.sections, active.sections, menus],
+  );
 
   // The GRC user guide link, served by the GRC backend rather than carried in
   // this perspective's own registry data — see useUserGuideUrl. Fetched only
@@ -323,6 +367,10 @@ function PerspectiveRail({ collapsed, novera }: SideRailProps & { novera?: Nover
       return;
     }
     if (id === OVERVIEW_ID) return;
+    if (id === COLLAPSE_ID) {
+      onToggleCollapsed?.();
+      return;
+    }
     // A link row in the expanded rail: its own anchor opened the site, so
     // running the action too would open it twice. The collapsed rail's flyout
     // draws the row without the link, so there the action is what opens it.
@@ -433,6 +481,12 @@ function PerspectiveRail({ collapsed, novera }: SideRailProps & { novera?: Nover
           </Sidebar.ItemIcon>
           <Sidebar.ItemLabel>Settings</Sidebar.ItemLabel>
         </Sidebar.Item>
+        {onToggleCollapsed && (
+          <Sidebar.Item id={COLLAPSE_ID}>
+            <Sidebar.ItemIcon>{collapsed ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}</Sidebar.ItemIcon>
+            <Sidebar.ItemLabel>{collapsed ? "Expand" : "Collapse"}</Sidebar.ItemLabel>
+          </Sidebar.Item>
+        )}
         </Box>
       </Sidebar.Footer>
     </Sidebar>

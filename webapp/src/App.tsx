@@ -72,6 +72,7 @@ import CycleHistoryTab from "@features/promotion/pages/CycleHistoryTab";
 import PeopleHrArchiveTab from "@features/promotion/pages/PeopleHrArchiveTab";
 import AuthGuard from "@layouts/AuthGuard";
 import { isEngagementAppBackendConfigured } from "@config/apiConfig";
+import { EMBEDDED_APPS } from "@config/microfrontends";
 import { isPreviewEnabled } from "@config/previewFeatures";
 import { SMART_SEARCH_LIBRARY_PATH } from "@features/sales/smartSearch/smartSearchPaths";
 import AppLayout from "@layouts/AppLayout";
@@ -133,6 +134,7 @@ import AdminTab from "@features/banking-admin/pages/AdminTab";
 import MyTeamPage from "@features/my/my-team/pages/MyTeamPage";
 import TeamMemberPage from "@features/my/my-team/pages/TeamMemberPage";
 import PerspectiveLanding from "@components/perspective-landing/PerspectiveLanding";
+import { findPerspectiveByKey } from "@constants/perspectives";
 import SriLankaRoute from "@components/route-guards/SriLankaRoute";
 import AmplifyEditorRoute from "@components/route-guards/AmplifyEditorRoute";
 import AmplifyDashboardRoute from "@components/route-guards/AmplifyDashboardRoute";
@@ -334,7 +336,7 @@ import InfraReviewRequestsPage, {
   InfraReviewRequestsIndex,
 } from "@features/infra/pages/InfraReviewRequestsPage";
 
-const CsmRemotePage = lazy(() => import("@features/csm/CsmRemotePage"));
+const EmbeddedAppPage = lazy(() => import("@/remotes/EmbeddedAppPage"));
 
 export default function App() {
   return (
@@ -363,7 +365,18 @@ export default function App() {
           <Route path="infra" element={<InfraPerspectiveLanding />} />
           {/* Customer Success: links to apps outside One WSO2, so its landing
               lists them (see LinkedAppsLanding). */}
-          <Route path="customer-success" element={<LinkedAppsLanding perspective="customer-success" />} />
+          {/* Customer Success opens on CSM when CSM is loaded inside One WSO2 (see its
+              `forwardsToFirstItem`); otherwise it lists its links out. */}
+          <Route
+            path="customer-success"
+            element={
+              findPerspectiveByKey("customer-success")?.forwardsToFirstItem ? (
+                <PerspectiveLanding />
+              ) : (
+                <LinkedAppsLanding perspective="customer-success" />
+              )
+            }
+          />
           <Route path="infra/github/connection" element={<InfraHomePage />} />
           <Route
             path="infra/github/repository-requests"
@@ -1707,12 +1720,14 @@ export default function App() {
             <Route path="my-accounts" element={<MyAccountsTab />} />
             <Route path="summary" element={<SummaryTab />} />
           </Route>
-          {/* CSM, served by its own deployment. It fills the page with its own
-              header and sidebar and routes everything under this path itself,
-              so AppLayout draws no shell around it (see fullPageRoutes). It
-              stays inside AppLayout for the idle timeout and the
-              session-expired prompt, which every signed-in page must have. */}
-          <Route path="csm/*" element={<CsmRemotePage />} />
+          {/* Apps loaded from their own deployment (EMBEDDED_APPS, CSM today),
+              each under its own path, which the app routes itself. Inside
+              AppLayout, which keeps its top bar and rail around them (see
+              fullPageRoutes) and gives them the idle timeout and the
+              session-expired prompt every signed-in page must have. */}
+          {EMBEDDED_APPS.map((app) => (
+            <Route key={app.id} path={`${app.basePath.replace(/^\//, "")}/*`} element={<EmbeddedAppPage app={app} />} />
+          ))}
           {/* Catch-all → landing; with Flight Deck on, a link from before Flight Deck goes to its Flight Deck page. */}
           <Route
             path="*"

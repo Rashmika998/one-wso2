@@ -14,24 +14,27 @@
 // specific language governing permissions and limitations
 // under the License.
 import type { TokenExchangeRequest } from "@api/tokenExchange";
-import { CSM_EXCHANGE_SCOPES } from "@config/apiConfig";
+import type { EmbeddedAppConfig } from "@config/microfrontends";
 
 /**
- * What CSM may be given a token for. The client id is CSM's to name: it comes
- * from the config CSM's own deployment serves, so it is not repeated in this
- * app's config. The scopes are checked here, so a token exchanged for a loaded
- * app never carries more than the list allows.
+ * What a loaded app may be given a token for. The client id is the app's to
+ * name: it comes from the config the app's own deployment serves, so it is not
+ * repeated in this app's config. The scopes are checked against the app's
+ * `exchangeScopes`, so a token exchanged for it never carries more.
  *
  * @returns The request unchanged, when it is allowed.
  * @throws When it names no client id, or a scope off the list.
  */
-export function csmTokenRequest(request: TokenExchangeRequest): TokenExchangeRequest {
+export function allowedTokenRequest(
+  request: TokenExchangeRequest,
+  app: Pick<EmbeddedAppConfig, "label" | "exchangeScopes">,
+): TokenExchangeRequest {
   if (!request.clientId.trim()) {
     throw new Error("A token exchange needs the client id of the application it is for.");
   }
-  const refused = request.scopes.filter((scope) => !CSM_EXCHANGE_SCOPES.includes(scope));
+  const refused = request.scopes.filter((scope) => !app.exchangeScopes.includes(scope));
   if (refused.length > 0) {
-    throw new Error(`These scopes are not allowed for the CSM application: ${refused.join(", ")}`);
+    throw new Error(`These scopes are not allowed for ${app.label}: ${refused.join(", ")}`);
   }
   return request;
 }

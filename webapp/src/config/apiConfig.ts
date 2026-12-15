@@ -14,6 +14,8 @@
 // specific language governing permissions and limitations
 // under the License.
 
+import { EMBEDDED_APPS, connectedEmbeddedApps } from "@config/microfrontends";
+
 // Backend base URLs. Read at runtime from window.config (same pattern as
 // authConfig). Empty string = not configured; the calling hook should treat
 // that as "backend not available" and render an appropriate state instead
@@ -1917,31 +1919,23 @@ function toLinkUrl(value: unknown): string {
   }
 }
 
-// CSM as a microfrontend: the URL of the remoteEntry.js its own deployment
-// serves. When set, /csm loads CSM from there and renders it inside this app,
-// and "CSM Portal" in Customer Success and in Ask Novera search goes there
-// instead of opening ONE_WSO2_CSM_URL in a new tab. That URL is still offered
-// as the way out if the remote fails to load.
-export const csmRemoteEntryUrl: string = window.config?.ONE_WSO2_CSM_REMOTE_ENTRY_URL ?? "";
-
-export function isCsmRemoteConfigured(): boolean {
-  return Boolean(csmRemoteEntryUrl);
-}
-
-/** Where CSM is mounted in this app. CSM builds its own links underneath it. */
-export const CSM_BASE_PATH = "/csm";
-
-/** The scopes a token exchanged for CSM may carry. CSM can ask for fewer, never more. */
-export const CSM_EXCHANGE_SCOPES: readonly string[] = ["openid", "email", "groups", "profile", "roles"];
-
+// Apps loaded inside this one from their own deployment: see microfrontends.ts.
 /**
  * The linked apps (ids in `@constants/otherApps`) that are loaded inside this
  * app, with the path each is mounted at. One of these is opened by routing to
  * its path, not by opening its address in a new tab.
  */
-export const otherAppPaths: Readonly<Record<string, string>> = isCsmRemoteConfigured()
-  ? { csm: CSM_BASE_PATH }
-  : {};
+export const otherAppPaths: Readonly<Record<string, string>> = Object.fromEntries(
+  connectedEmbeddedApps.map((app) => [app.id, app.basePath]),
+);
+
+// CSM's entry (see microfrontends.ts), by the names the rest of the app already uses for it.
+const CSM_APP = EMBEDDED_APPS.find((app) => app.id === "csm")!;
+export const csmRemoteEntryUrl: string = CSM_APP.remoteEntryUrl;
+export function isCsmRemoteConfigured(): boolean {
+  return Boolean(csmRemoteEntryUrl);
+}
+export const CSM_BASE_PATH = CSM_APP.basePath;
 
 // Infra Portal backend (infra-operations/apps/infra-portal/backend).
 // Same Choreo Bearer → x-jwt-assertion rewrite as leave. Empty string =

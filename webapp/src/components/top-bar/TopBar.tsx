@@ -15,6 +15,7 @@
 // under the License.
 
 import {
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -28,6 +29,7 @@ import ClickAwayListener from "@mui/material/ClickAwayListener";
 import {
   alpha,
   Box,
+  Chip,
   ColorSchemeToggle,
   Header,
   IconButton,
@@ -36,7 +38,7 @@ import {
   Typography,
   useTheme,
 } from "@wso2/oxygen-ui";
-import { MenuIcon, SearchIcon, SparklesIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
+import { SearchIcon, SparklesIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import AppsGridIcon from "./AppsGridIcon";
 import BrandLockup, { BRAND_CLEAR_SPACE } from "./BrandLockup";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
@@ -50,8 +52,14 @@ import { capabilitiesFromPrivileges } from "@constants/appMenu";
 import AskNoveraPalette from "@components/ask-novera/AskNoveraPalette";
 import type { NoveraPageState } from "@features/novera/pages/NoveraPage";
 import SearchSuggestions from "@components/ask-novera/SearchSuggestions";
-import { isRaillessLocation } from "@layouts/fullPageRoutes";
-import { suggestionDomId, suggestionsFor, type Suggestion } from "@components/ask-novera/suggestionRows";
+import { embeddedAppForPath } from "@config/microfrontends";
+import { embeddedApp, useEmbeddedApp } from "@/remotes/embeddedApp";
+import {
+  SUGGESTED_EMBEDDED_RESULTS,
+  suggestionDomId,
+  suggestionsFor,
+  type Suggestion,
+} from "@components/ask-novera/suggestionRows";
 import { useSearchResults } from "@components/ask-novera/useSearchResults";
 import ThemeSelect from "./ThemeSelect";
 import UserProfileMenu from "./UserProfileMenu";
@@ -75,8 +83,6 @@ const IS_APPLE_PLATFORM =
 const SHORTCUT_HINT = IS_APPLE_PLATFORM ? "⌘K" : "Ctrl K";
 
 interface TopBarProps {
-  collapsed: boolean;
-  onToggleSidebar: () => void;
   /** Receives the button element, so the launcher can hang off it. */
   onToggleWaffle: (anchor: HTMLElement) => void;
   /** Whether the launcher is currently showing, for aria-expanded. */
@@ -91,8 +97,6 @@ interface TopBarProps {
 // the old hand-rolled bar used is gone with it — Oxygen's Sidebar is 250/64 and
 // the header no longer needs to align to it.
 export default function TopBar({
-  collapsed,
-  onToggleSidebar,
   onToggleWaffle,
   waffleOpen,
 }: TopBarProps): JSX.Element {
@@ -109,6 +113,21 @@ export default function TopBar({
   const queryFor = (loc: { pathname: string; search: string }) =>
     loc.pathname === "/search" ? (new URLSearchParams(loc.search).get("q") ?? "") : "";
   const [searchQuery, setSearchQuery] = useState(() => queryFor(location));
+  // Inside a loaded app (CSM, say) the search box searches that app first (its
+  // results above One WSO2's), shown by a chip with the app's short name;
+  // removing the chip searches every app as elsewhere. Back on after every
+  // navigation, like the rest of the search state below.
+  const embedded = embeddedAppForPath(location.pathname);
+  const embedMode = useEmbeddedApp((s) => (embedded ? s.modes[embedded.id] : undefined));
+  const inEmbeddedApp = Boolean(embedded) && embedMode !== "full-page";
+  const embeddedName = embedded?.shortLabel ?? "";
+  // Only an app that answers searches gets the chip; one without search leaves the box as it is everywhere else.
+  const embeddedSearchable = useEmbeddedApp((s) => s.searchable);
+  const offersEmbeddedSearch = inEmbeddedApp && embeddedSearchable;
+  const [embeddedScoped, setEmbeddedScoped] = useState(true);
+  const searchingEmbedded = offersEmbeddedSearch && embeddedScoped;
+  // The element the app draws its own buttons into (a callback ref: it is told when the element appears and goes).
+  const embeddedActionsRef = useCallback((el: HTMLElement | null) => embeddedApp.setActionsSlot(el), []);
   // The full-screen search, for phones only: there the search field is hidden
   // and there is no room for a dropdown under it.
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -128,6 +147,7 @@ export default function TopBar({
   if (searchLocationKey !== location.key) {
     setSearchLocationKey(location.key);
     setSearchQuery(queryFor(location));
+    setEmbeddedScoped(true);
     setResultsOpen(false);
     setSuggestOpen(false);
     setActiveIndex(-1);
@@ -143,10 +163,25 @@ export default function TopBar({
   // The dropdown's rows: the Best Match app, its first related screens, then
   // "Show all results" (the same search the results page runs).
   const results = useSearchResults(searchQuery, userCaps);
-  const suggestions = useMemo<Suggestion[]>(
-    () => (results.trimmed ? suggestionsFor(results.primaryApp, results.subApps) : []),
-    [results.trimmed, results.primaryApp, results.subApps],
-  );
+  // The app runs its own search for the text and hands the results back (see HostShell).
+  useEffect(() => {
+    embeddedApp.setSearchQuery(searchingEmbedded ? searchQuery.trim() : "");
+  }, [searchingEmbedded, searchQuery]);
+  useEffect(() => () => embeddedApp.setSearchQuery(""), []);
+  const embeddedSearch = useEmbeddedApp((s) => s.search);
+  const embeddedCurrent = searchingEmbedded && embeddedSearch?.query === searchQuery.trim() ? embeddedSearch : null;
+  const embeddedLoading = searchingEmbedded && Boolean(searchQuery.trim()) && (!embeddedCurrent || embeddedCurrent.loading);
+  const suggestions = useMemo<Suggestion[]>(() => {
+    if (!results.trimmed) return [];
+    const ownRows = suggestionsFor(results.primaryApp, results.subApps);
+    const embeddedRows: Suggestion[] = (embeddedCurrent?.results ?? []).slice(0, SUGGESTED_EMBEDDED_RESULTS).map((r) => ({
+      id: `embedded-${r.key}`,
+      entry: null,
+      kind: "embedded",
+      embedded: r,
+    }));
+    return [...embeddedRows, ...ownRows];
+  }, [results.trimmed, results.primaryApp, results.subApps, embeddedCurrent]);
   const showSuggestions = suggestOpen && suggestions.length > 0;
 
   const closeSuggestions = (): void => {
@@ -161,6 +196,11 @@ export default function TopBar({
     navigate(`/search?q=${encodeURIComponent(q)}`);
   };
   const pickSuggestion = (s: Suggestion): void => {
+    if (s.kind === "embedded" && s.embedded && embedded) {
+      closeSuggestions();
+      navigate(`${embedded.basePath}${s.embedded.path}`);
+      return;
+    }
     if (s.kind === "novera") {
       closeSuggestions();
       openNovera(searchQuery.trim());
@@ -215,17 +255,21 @@ export default function TopBar({
 
   return (
     <Header>
-      {/* The hamburger in both states: Oxygen's default collapse icon carries a
-          left arrow, and in this corner that reads as Back. */}
-      <Header.Toggle
-        collapsed={collapsed}
-        onToggle={onToggleSidebar}
-        expandIcon={<MenuIcon size={20} />}
-        collapseIcon={<MenuIcon size={20} />}
-        // A page with no side rail (the search results) has nothing to toggle.
-        // Hidden rather than removed, so the logo doesn't shift.
-        sx={isRaillessLocation(location) ? { visibility: "hidden" } : undefined}
-      />
+      {/* The app launcher leads the bar, where the menu button used to be; the
+          rail collapses from the button at its own foot. */}
+      <Tooltip title="Switch app">
+        <IconButton
+          onClick={(e) => onToggleWaffle(e.currentTarget)}
+          size="small"
+          aria-label="Switch app"
+          data-tour="app-menu"
+          aria-haspopup="dialog"
+          aria-expanded={waffleOpen}
+          sx={{ flexShrink: 0, mr: 1 }}
+        >
+          <AppsGridIcon size={20} />
+        </IconButton>
+      </Tooltip>
 
       <Header.Brand sx={{ flexShrink: 0, mr: BRAND_CLEAR_SPACE }}>
         {/* The lockup is the way home, as it is in every other product.
@@ -373,7 +417,7 @@ export default function TopBar({
             <SearchIcon size={16} style={{ flexShrink: 0 }} />
             <InputBase
               inputRef={inputRef}
-              placeholder="Search apps"
+              placeholder={searchingEmbedded ? `Search ${embeddedName} or jump to…` : "Search apps"}
               value={searchQuery}
               onChange={(e) => {
                 const value = e.target.value;
@@ -402,6 +446,9 @@ export default function TopBar({
                     // Nothing highlighted yet: ↓ picks the first row, ↑ the last one.
                     i < 0 ? (step > 0 ? 0 : suggestions.length - 1) : (i + step + suggestions.length) % suggestions.length,
                   );
+                } else if (e.key === "Backspace" && !searchQuery && searchingEmbedded) {
+                  // On an empty box, Backspace removes the app's chip: search every app.
+                  setEmbeddedScoped(false);
                 } else if (e.key === "Escape") {
                   // Clears and closes the suggestions; focus stays in the field, so typing can carry on.
                   setSearchQuery("");
@@ -410,7 +457,7 @@ export default function TopBar({
                 }
               }}
               inputProps={{
-                "aria-label": "Search apps",
+                "aria-label": searchingEmbedded ? `Search ${embeddedName} and apps` : "Search apps",
                 role: "combobox",
                 "aria-autocomplete": "list",
                 "aria-expanded": showSuggestions,
@@ -426,6 +473,34 @@ export default function TopBar({
               }}
             />
 
+            {searchingEmbedded ? (
+              <Chip
+                size="small"
+                variant="outlined"
+                label={embeddedName}
+                aria-label={`Searching ${embeddedName} first. Remove to search all apps.`}
+                onDelete={(e) => {
+                  e.stopPropagation();
+                  setEmbeddedScoped(false);
+                  inputRef.current?.focus();
+                }}
+                sx={{ flexShrink: 0, height: 22, fontWeight: 600 }}
+              />
+            ) : offersEmbeddedSearch ? (
+              // Removed: offered again, faded, so searching the app first is one click away.
+              <Chip
+                size="small"
+                variant="outlined"
+                label={`+ ${embeddedName}`}
+                aria-label={`Search ${embeddedName} first`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setEmbeddedScoped(true);
+                  inputRef.current?.focus();
+                }}
+                sx={{ flexShrink: 0, height: 22, fontWeight: 600, opacity: 0.6, "&:hover": { opacity: 1 } }}
+              />
+            ) : null}
             {searchQuery ? (
               <IconButton
                 size="small"
@@ -462,6 +537,8 @@ export default function TopBar({
             suggestions={suggestions}
             activeIndex={activeIndex}
             listId={suggestionsId}
+            embeddedLabel={searchingEmbedded ? `In ${embeddedName}` : undefined}
+            embeddedLoading={embeddedLoading}
             onHover={setActiveIndex}
             onPick={pickSuggestion}
           />
@@ -473,21 +550,14 @@ export default function TopBar({
       <PinnedTabs />
 
       <Header.Actions>
-        {/* Swag Store's shortcut, just left of the app switcher. Renders
+        {/* Room for the loaded app's own buttons (CSM's recently viewed) while it
+            runs here; the app draws them into this element itself (see HostShell). */}
+        {inEmbeddedApp && (
+          <Box ref={embeddedActionsRef} sx={{ display: "flex", alignItems: "center" }} />
+        )}
+        {/* Swag Store's shortcut. Renders
             nothing while its preview flag is off. */}
         <StoreButton />
-        <Tooltip title="Switch app">
-          <IconButton
-            onClick={(e) => onToggleWaffle(e.currentTarget)}
-            size="small"
-            aria-label="Switch app"
-            data-tour="app-menu"
-            aria-haspopup="dialog"
-            aria-expanded={waffleOpen}
-          >
-            <AppsGridIcon size={20} />
-          </IconButton>
-        </Tooltip>
         <PinThisPageButton />
         {/* Palette, then light/dark within it — two separate choices, both
             persisted, deliberately adjacent. The tour treats them as one thing,

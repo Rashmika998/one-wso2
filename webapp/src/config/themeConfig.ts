@@ -56,6 +56,22 @@ export const THEMES = {
 
 export type ThemeKey = keyof typeof THEMES;
 
+/**
+ * Each theme under the name Oxygen UI exports it, which is how an app loaded
+ * inside this one (CSM) is told the theme to draw with: its own keys differ.
+ */
+export const THEME_LIBRARY_NAMES: Record<ThemeKey, string> = {
+  choreoLabs: "OxygenTheme",
+  acrylicOrange: "AcrylicOrangeTheme",
+  oneWso2: "AcrylicOrangeTheme",
+  acrylicPurple: "AcrylicPurpleTheme",
+  classic: "ClassicTheme",
+  highContrast: "HighContrastTheme",
+  wso2: "WSO2Theme",
+  paleIndigo: "PaleIndigoTheme",
+  paleGray: "PaleGrayTheme",
+};
+
 // Choreo Labs is the default: it is the brand theme. THEME_OPTIONS lists it
 // first — a test pins option[0] to this.
 export const DEFAULT_THEME_KEY: ThemeKey = "choreoLabs";

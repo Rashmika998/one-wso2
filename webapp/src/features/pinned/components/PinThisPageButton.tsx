@@ -23,6 +23,8 @@ import { MAX_PINNED } from "@features/pinned/pinnedStore";
 import { pinnableRoute } from "@features/pinned/pinnableRoute";
 import { usePinnedEntries, useTogglePin } from "@features/pinned/usePinned";
 import { useNotifications } from "@context/notifications/NotificationsContext";
+import { embeddedAppForPath } from "@config/microfrontends";
+import { useEmbeddedApp } from "@/remotes/embeddedApp";
 
 /**
  * Pins the CURRENT route into the top-bar working set.
@@ -36,9 +38,15 @@ export default function PinThisPageButton(): JSX.Element | null {
   const pinned = usePinnedEntries();
   const toggle = useTogglePin();
   const { showWarning } = useNotifications();
+  // A loaded app's page is named by the app (a case's subject, a menu page's
+  // name); this app's registry knows only where the app is mounted.
+  const embeddedTitle = useEmbeddedApp((s) => s.pageTitle);
+  const embedded = embeddedAppForPath(location.pathname);
   if (!isSignedIn) return null;
 
-  const entry = pinnableRoute(location.pathname, location.search);
+  const routeEntry = pinnableRoute(location.pathname, location.search);
+  const entry =
+    embeddedTitle && embedded ? { ...routeEntry, label: `${embedded.label} · ${embeddedTitle}` } : routeEntry;
   const isPinned = pinned.some((e) => e.kind === entry.kind && e.id === entry.id);
 
   const onClick = () => {

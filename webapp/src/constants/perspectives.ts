@@ -19,9 +19,10 @@
 
 import { isEngagementAppBackendConfigured, isIsacConfigured, isacUrl } from "@config/apiConfig";
 import { isPreviewEnabled } from "@config/previewFeatures";
+import { connectedEmbeddedApps } from "@config/microfrontends";
 import { CADO2_APPS } from "@constants/cado2Apps";
 import { ENGAGEMENT_APPS, MY_ENGAGEMENT_APPS } from "@constants/engagementApps";
-import { otherAppRow, otherAppsSections } from "@constants/otherApps";
+import { otherAppRow, otherAppsSections, perspectiveOfLoadedApp } from "@constants/otherApps";
 import {
   ArrowBigUpDash,
   AwardIcon,
@@ -1150,6 +1151,10 @@ export const PERSPECTIVES: readonly PerspectiveDef[] = [
     icon: HeartHandshakeIcon,
     access: otherAppsSections("customer-success").length > 0,
     path: "/customer-success",
+    // With CSM loaded inside One WSO2, Customer Success opens on CSM (its first
+    // rail row) and has no Overview. Otherwise every row is a link out, so the
+    // overview of those links stays.
+    forwardsToFirstItem: connectedEmbeddedApps.some((app) => app.perspective === "customer-success"),
     sections: otherAppsSections("customer-success"),
   },
   // Sales — auto-recorded meetings. One screen so far: the meeting history
@@ -1375,7 +1380,12 @@ export function reachablePerspectives(): PerspectiveDef[] {
 export const FUNCTIONAL_PERSPECTIVES = PERSPECTIVES;
 
 export function findPerspectiveByPath(pathname: string): PerspectiveDef | undefined {
-  return PERSPECTIVES.find((p) => p.path && pathname.startsWith(p.path));
+  const own = PERSPECTIVES.find((p) => p.path && pathname.startsWith(p.path));
+  if (own) return own;
+  // An app loaded inside One WSO2 (CSM at /csm) belongs to the perspective that
+  // lists it, so its pages keep that perspective's rail.
+  const key = perspectiveOfLoadedApp(pathname);
+  return key ? findPerspectiveByKey(key) : undefined;
 }
 
 export function findPerspectiveByKey(key: string): PerspectiveDef | undefined {

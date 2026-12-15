@@ -437,6 +437,25 @@ export function otherAppsSections(
 }
 
 /**
+ * The perspective that lists an app loaded inside One WSO2, for a path at or
+ * under where that app is mounted (CSM at /csm).
+ *
+ * @param pathname - The current path.
+ * @param paths - App id → in-app path; defaults to `otherAppPaths`.
+ * @returns The perspective's key, or undefined when no loaded app owns the path.
+ */
+export function perspectiveOfLoadedApp(
+  pathname: string,
+  paths: Readonly<Record<string, string>> = otherAppPaths,
+): OtherAppPerspective | undefined {
+  for (const [id, path] of Object.entries(paths)) {
+    if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
+    return OTHER_APPS.find((app) => app.id === id)?.perspective;
+  }
+  return undefined;
+}
+
+/**
  * The rail row for one linked app, for a group the rail already has for it.
  *
  * @param id - The app's id in `OTHER_APPS`.

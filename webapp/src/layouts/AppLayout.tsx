@@ -30,8 +30,10 @@ import AppShellLayout from "@layouts/AppShellLayout";
 import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
 import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
-import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
+import { isEdgeToEdgeLocation, isEmbeddedAppLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
 import { NoveraHistoryProvider } from "@features/novera/NoveraHistoryProvider";
+import { embeddedAppForPath } from "@config/microfrontends";
+import { useEmbeddedApp } from "@/remotes/embeddedApp";
 
 const SIDEBAR_COLLAPSED_KEY = "one-wso2.sidebar.collapsed";
 
@@ -69,6 +71,9 @@ export default function AppLayout(): JSX.Element {
   const tourHoldsLauncher = useRef(false);
   const location = useLocation();
   const mainRef = useRef<HTMLDivElement>(null);
+  const embeddedPath = embeddedAppForPath(location.pathname);
+  const embedMode = useEmbeddedApp((s) => (embeddedPath ? s.modes[embeddedPath.id] : undefined));
+  const embedded = isEmbeddedAppLocation(location);
 
   const { state: shellState, actions: shellActions } = useAppShell({
     initialCollapsed: readCollapsed(),
@@ -86,7 +91,7 @@ export default function AppLayout(): JSX.Element {
 
   // A page that brings its own frame (see fullPageRoutes) gets none of the
   // shell below, but keeps the idle timeout and the session-expired prompt.
-  if (isFullPageLocation(location)) {
+  if (isFullPageLocation(location) || (embedded && embedMode === "full-page")) {
     return (
       <IdleTimeoutProvider>
         <SessionExpiryWatcher />
@@ -119,14 +124,16 @@ export default function AppLayout(): JSX.Element {
         <AppShellLayout
           header={
             <TopBar
-              collapsed={shellState.sidebarCollapsed}
-              onToggleSidebar={shellActions.toggleSidebar}
               onToggleWaffle={(el) => setWaffleAnchor((prev) => (prev ? null : el))}
               waffleOpen={waffleAnchor !== null}
             />
           }
           // No rail on a page that searches every app (see fullPageRoutes).
-          sidebar={isRaillessLocation(location) ? undefined : <SideRail collapsed={shellState.sidebarCollapsed} />}
+          sidebar={
+            isRaillessLocation(location) ? undefined : (
+              <SideRail collapsed={shellState.sidebarCollapsed} onToggleCollapsed={shellActions.toggleSidebar} />
+            )
+          }
         >
           {/* The footer sits OUTSIDE the scroller, pinned to the bottom of the
               content column, which is where it was before this shell rewrite.
@@ -147,9 +154,10 @@ export default function AppLayout(): JSX.Element {
               minWidth: 0,
               display: "flex",
               flexDirection: "column",
-              // A page that fills the area (Novera) lays itself out in it and
-              // scrolls its own parts; see isEdgeToEdgeLocation.
-              ...(isEdgeToEdgeLocation(location)
+              // A page that fills the area (Novera, or an app loaded from its own
+              // deployment) lays itself out in it and scrolls its own parts; see
+              // isEdgeToEdgeLocation and isEmbeddedAppLocation.
+              ...(isEdgeToEdgeLocation(location) || embedded
                 ? { position: "relative", overflow: "hidden", p: 0 }
                 : { overflow: "auto", p: 3 }),
             }}
@@ -160,7 +168,7 @@ export default function AppLayout(): JSX.Element {
               <Outlet />
             </PageErrorBoundary>
           </Box>
-          <AppFooter />
+          {!embedded && <AppFooter />}
         </AppShellLayout>
         </NoveraHistoryProvider>
 

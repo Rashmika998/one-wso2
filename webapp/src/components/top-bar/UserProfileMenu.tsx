@@ -14,7 +14,9 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { UserMenu } from "@wso2/oxygen-ui";
+import { Typography, UserMenu } from "@wso2/oxygen-ui";
+import { useEmbeddedApp } from "@/remotes/embeddedApp";
+import { EMBEDDED_APPS } from "@config/microfrontends";
 import { CompassIcon, LogOutIcon, UserRoundIcon } from "@wso2/oxygen-ui-icons-react";
 import { useTour } from "@features/tour/tourContext";
 import { useAsgardeo } from "@asgardeo/react";
@@ -44,6 +46,10 @@ export default function UserProfileMenu() {
   const user = useAsgardeoUser();
   const userInfo = useUserInfo();
   const tour = useTour();
+  // The loaded app's own entries (CSM's profile, preferences…), while it runs inside this app.
+  const embeddedItems = useEmbeddedApp((s) => s.accountMenu);
+  const activeAppId = useEmbeddedApp((s) => s.activeAppId);
+  const activeAppLabel = EMBEDDED_APPS.find((app) => app.id === activeAppId)?.label;
 
   if (!isSignedIn) return null;
 
@@ -100,6 +106,27 @@ export default function UserProfileMenu() {
           the smaller of the two problems; worth asking Oxygen for a way to
           suppress it rather than hand-rolling the row. */}
       <UserMenu.Item icon={<CompassIcon size={18} />} label="Take the tour" onClick={handleTour} />
+      {embeddedItems && embeddedItems.length > 0 && [
+        <UserMenu.Divider key="embedded-divider" />,
+        <Typography
+          key="embedded-heading"
+          component="li"
+          role="presentation"
+          variant="overline"
+          sx={{ display: "block", px: 2, pt: 0.5, color: "text.secondary", fontWeight: 600 }}
+        >
+          {activeAppLabel}
+        </Typography>,
+        ...embeddedItems.map((item) => (
+          <UserMenu.Item
+            key={`embedded-${item.id}`}
+            icon={item.icon ? <item.icon size={18} /> : undefined}
+            label={item.label}
+            onClick={item.onSelect}
+          />
+        )),
+        <UserMenu.Divider key="embedded-end" />,
+      ]}
       <UserMenu.Logout icon={<LogOutIcon size={18} />} label="Log out" onClick={handleLogout} />
     </UserMenu>
   );

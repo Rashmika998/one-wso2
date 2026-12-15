@@ -24,6 +24,7 @@ import {
   otherAppItemAllowed,
   otherAppRow,
   otherAppsSections,
+  perspectiveOfLoadedApp,
   restrictedOtherAppItemIds,
   restrictedOtherAppPerspectives,
   unknownOtherAppGroupIds,
@@ -420,5 +421,17 @@ describe("an app loaded inside One WSO2", () => {
     } as Window["config"];
     const fresh = await import("./otherApps");
     expect(fresh.otherAppsSections("customer-success")[0]).toMatchObject({ id: "other-app-csm", path: "/csm" });
+  });
+});
+
+describe("perspectiveOfLoadedApp", () => {
+  it("gives the perspective listing an app loaded inside One WSO2, for its pages", () => {
+    expect(perspectiveOfLoadedApp("/csm", { csm: "/csm" })).toBe("customer-success");
+    expect(perspectiveOfLoadedApp("/csm/cases/1", { csm: "/csm" })).toBe("customer-success");
+  });
+
+  it("gives none for other paths, or when the app is not loaded inside", () => {
+    expect(perspectiveOfLoadedApp("/csmx", { csm: "/csm" })).toBeUndefined();
+    expect(perspectiveOfLoadedApp("/csm", {})).toBeUndefined();
   });
 });
