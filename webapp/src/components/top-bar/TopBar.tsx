@@ -38,8 +38,7 @@ import {
   Typography,
   useTheme,
 } from "@wso2/oxygen-ui";
-import { SearchIcon, SparklesIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
-import AppsGridIcon from "./AppsGridIcon";
+import { GripIcon, SearchIcon, SparklesIcon, XIcon } from "@wso2/oxygen-ui-icons-react";
 import BrandLockup, { BRAND_CLEAR_SPACE } from "./BrandLockup";
 import { Link as RouterLink, useLocation, useNavigate } from "react-router";
 import { landingPath } from "@config/landingConfig";
@@ -260,14 +259,14 @@ export default function TopBar({
       <Tooltip title="Switch app">
         <IconButton
           onClick={(e) => onToggleWaffle(e.currentTarget)}
-          size="small"
           aria-label="Switch app"
           data-tour="app-menu"
           aria-haspopup="dialog"
           aria-expanded={waffleOpen}
+          // The same nine dots, at the same size, as Choreo Cloud's launcher.
           sx={{ flexShrink: 0, mr: 1 }}
         >
-          <AppsGridIcon size={20} />
+          <GripIcon size={24} />
         </IconButton>
       </Tooltip>
 
