@@ -106,7 +106,8 @@ export default function UserProfileMenu() {
           the smaller of the two problems; worth asking Oxygen for a way to
           suppress it rather than hand-rolling the row. */}
       <UserMenu.Item icon={<CompassIcon size={18} />} label="Take the tour" onClick={handleTour} />
-      {embeddedItems && embeddedItems.length > 0 && [
+      {/* Only while an app's page is open: its entries act on that app. */}
+      {activeAppLabel && embeddedItems && embeddedItems.length > 0 && [
         <UserMenu.Divider key="embedded-divider" />,
         <Typography
           key="embedded-heading"

@@ -209,14 +209,25 @@ function PerspectiveRail({
   // Apps loaded from their own deployment that this perspective lists: each
   // one's row becomes a group of its own menu, as soon as that is known (the
   // live menu while the app runs, else the one its deployment lists; see
-  // defaultNav). Fetched when the perspective is shown.
+  // defaultNav). Fetched when the perspective is shown, and only for an app
+  // whose row this user can see: fetching it runs the app's code in this page
+  // and tells its host about the visit. While visibility is still resolving
+  // the row reads as hidden, so nothing is fetched until it is known.
   const perspectiveApps = useMemo(
     () => connectedEmbeddedApps.filter((app) => app.perspective === active.key),
     [active.key],
   );
+  const visibleAppIds = perspectiveApps
+    .filter((app) => {
+      const row = (active.sections ?? []).find((s) => s.path === app.basePath);
+      return row !== undefined && resolveVisible(row);
+    })
+    .map((app) => app.id)
+    .join(",");
   useEffect(() => {
-    for (const app of perspectiveApps) ensureDefaultNav(app);
-  }, [perspectiveApps]);
+    const ids = new Set(visibleAppIds.split(","));
+    for (const app of perspectiveApps) if (ids.has(app.id)) ensureDefaultNav(app);
+  }, [perspectiveApps, visibleAppIds]);
   const embeddedState = useEmbeddedApp((s) => s);
   const menus = useMemo<EmbeddedMenu[]>(
     () =>

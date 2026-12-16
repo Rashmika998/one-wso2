@@ -14,8 +14,8 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { createElement, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type LazyExoticComponent } from "react";
-import { useLocation, useNavigate } from "react-router";
+import { createElement, Suspense, useLayoutEffect, useMemo, useState, type ComponentType, type LazyExoticComponent } from "react";
+import { useNavigate } from "react-router";
 import { useAsgardeo } from "@asgardeo/react";
 import { Alert, Box, Button, CircularProgress, Link } from "@wso2/oxygen-ui";
 import { exchangeTokens, type ExchangedTokens, type TokenExchangeRequest } from "@api/tokenExchange";
@@ -27,6 +27,7 @@ import { remoteComponent } from "./remoteComponent";
 import RemoteBoundary from "./RemoteBoundary";
 import { allowedTokenRequest } from "./tokenRequest";
 import { exitPath } from "./exitPath";
+import { appMoved, useFollowHostMoves } from "./routerSync";
 import {
   embeddedApp,
   type EmbeddedMenuItem,
@@ -64,26 +65,6 @@ interface RemoteAppProps {
   };
 }
 
-/**
- * The two routers write to one browser history but each only hears its own
- * writes. A popstate is what both listen for, so either side announces a move
- * by dispatching one, and the other reads the new address as it would after
- * Back.
- *
- * `appAddress` is the address the loaded app last announced: when this app's
- * router lands there, the app is already on it and is not told again. An
- * address, not a "the app moved" flag: a flag could be left set when this
- * app's router had already followed, and then swallowed the next move made
- * here (a rail row needing a second click).
- */
-let appAddress: string | null = null;
-function currentAddress(): string {
-  return window.location.pathname + window.location.search + window.location.hash;
-}
-function announceMove(): void {
-  window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
-}
-
 // The same object for every render, so the app's subscriptions are not redone.
 const shell: RemoteAppProps["host"]["shell"] = {
   subscribe: embeddedApp.subscribe,
@@ -93,10 +74,7 @@ const shell: RemoteAppProps["host"]["shell"] = {
   setPageTitle: embeddedApp.setPageTitle,
   setAccountMenu: embeddedApp.setAccountMenu,
   // The app moved: this app's router follows, and with it the top bar, rail and pin button.
-  locationChanged: () => {
-    appAddress = currentAddress();
-    announceMove();
-  },
+  locationChanged: () => appMoved(),
 };
 
 // One lazy component per connected app, made once at load, so a revisit does
@@ -131,17 +109,8 @@ export default function EmbeddedAppPage({ app }: { app: EmbeddedAppConfig }) {
   // must agree. A layout effect, so a theme switch reaches it before the next paint.
   const { themeKey } = useThemePreference();
   useLayoutEffect(() => embeddedApp.setThemeName(THEME_LIBRARY_NAMES[themeKey]), [themeKey]);
-  // This app moved within the app's path (a rail row, a search result, a pin):
-  // the app's own router follows. Not for a move the app itself announced.
-  const location = useLocation();
-  const lastKey = useRef(location.key);
-  useEffect(() => {
-    if (lastKey.current === location.key) return;
-    lastKey.current = location.key;
-    if (currentAddress() === appAddress) return;
-    appAddress = null;
-    announceMove();
-  }, [location.key]);
+  // This app moved within the app's path: the app's own router follows (see routerSync).
+  useFollowHostMoves();
   const host = useMemo(
     () => ({
       name: HOST_NAME,

@@ -104,6 +104,12 @@ export interface EmbeddedState {
    * results; an app that never does gets this app's own search, with no chip.
    */
   searchable: boolean;
+  /**
+   * Whether the open app's live menu was malformed. The app then keeps its
+   * single rail row, rather than falling back to the menu listed before it was
+   * opened, which may differ from what it means to show.
+   */
+  navRejected: boolean;
   pageTitle: string | null;
   accountMenu: EmbeddedMenuItem[] | null;
   view: EmbeddedView;
@@ -122,9 +128,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** A component React can render: a function, or an object such as memo/forwardRef. */
+/**
+ * A component React can render: a function (or class), or one of React's own
+ * component objects (memo, forwardRef), which carry a `$$typeof` symbol. Any
+ * other object, `{}` say, would throw when rendered.
+ */
 function isIconOrAbsent(value: unknown): boolean {
-  return value === undefined || typeof value === "function" || isRecord(value);
+  if (value === undefined || typeof value === "function") return true;
+  return isRecord(value) && typeof value.$$typeof === "symbol";
 }
 
 function isNavItem(value: unknown): value is EmbeddedNavItem {
@@ -187,6 +198,7 @@ let state: EmbeddedState = {
   defaultNavs: {},
   search: null,
   searchable: false,
+  navRejected: false,
   pageTitle: null,
   accountMenu: null,
   view: { actionsSlot: null, searchQuery: "" },
@@ -207,13 +219,28 @@ export const embeddedApp = {
   getState: (): EmbeddedState => state,
   subscribe,
   setActiveApp: (activeAppId: string | null) => {
-    // Whether search is answered is the app's own; the next app starts without it.
-    if (state.activeAppId !== activeAppId) update({ activeAppId, searchable: false });
+    // Everything an app handed over is its own: cleared whenever the open app
+    // changes, so nothing outlives it even when its own cleanup does not run
+    // (an account-menu entry pointing into an unmounted app, say).
+    if (state.activeAppId === activeAppId) return;
+    update({
+      activeAppId,
+      nav: null,
+      navRejected: false,
+      search: null,
+      searchable: false,
+      pageTitle: null,
+      accountMenu: null,
+    });
   },
   setMode: (appId: string, mode: EmbedMode) => {
     if (state.modes[appId] !== mode) update({ modes: { ...state.modes, [appId]: mode } });
   },
-  setNav: (nav: EmbeddedNavItem[] | null) => update({ nav: validNavItems(nav) }),
+  setNav: (nav: EmbeddedNavItem[] | null) => {
+    const valid = nav === null ? null : validNavItems(nav);
+    // null is "no menu (yet)"; a malformed one is remembered as rejected.
+    update({ nav: valid, navRejected: nav !== null && valid === null });
+  },
   setDefaultNav: (appId: string, items: unknown) => {
     const valid = validNavItems(items);
     if (valid) update({ defaultNavs: { ...state.defaultNavs, [appId]: valid } });
@@ -237,7 +264,10 @@ export const embeddedApp = {
 
 /** An app's menu as the rail should list it: live while it runs, else as its deployment lists it. */
 export function menuFor(s: EmbeddedState, appId: string): EmbeddedNavItem[] | null {
-  if (s.activeAppId === appId && s.nav) return s.nav;
+  if (s.activeAppId === appId) {
+    if (s.navRejected) return null;
+    if (s.nav) return s.nav;
+  }
   return s.defaultNavs[appId] ?? null;
 }
 
