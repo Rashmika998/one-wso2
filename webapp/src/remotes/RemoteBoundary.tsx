@@ -23,6 +23,8 @@ interface Props {
    * deployment's files and addresses.
    */
   fallback: (error: Error) => ReactNode;
+  /** Called once when the remote throws, so what it handed over can be taken back. */
+  onError?: (error: Error) => void;
   children: ReactNode;
 }
 
@@ -41,6 +43,7 @@ export default class RemoteBoundary extends Component<Props, { error: Error | nu
   componentDidCatch(error: Error, info: ErrorInfo) {
     // The fallback shows no detail, so this is where the reason is kept.
     console.error("A remote application failed to load or render", error, info.componentStack);
+    this.props.onError?.(error);
   }
 
   render() {

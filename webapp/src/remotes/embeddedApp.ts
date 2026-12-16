@@ -136,6 +136,12 @@ export interface EmbeddedState {
   navRejected: boolean;
   /** The open page's name, used when it is pinned. */
   pageTitle: string | null;
+  /**
+   * The address (path and query) the browser was at when `pageTitle` was set, so a
+   * title is used only for the page it names: after a move, the old one describes
+   * the last page until the app sends the new one.
+   */
+  pageTitleAddress: string | null;
   /** The entries the open app adds to the account menu. */
   accountMenu: EmbeddedMenuItem[] | null;
   /** What this app shows the open app. */
@@ -233,6 +239,17 @@ export function validMenuItems(value: unknown): EmbeddedMenuItem[] | null {
   return items.length > 0 ? items : null;
 }
 
+/** The fields the open app fills in, as they are when it has handed over nothing. */
+const NOTHING_HANDED_OVER = {
+  nav: null,
+  navRejected: false,
+  search: null,
+  searchable: false,
+  pageTitle: null,
+  pageTitleAddress: null,
+  accountMenu: null,
+} satisfies Partial<EmbeddedState>;
+
 let state: EmbeddedState = {
   activeAppId: null,
   modes: {},
@@ -242,6 +259,7 @@ let state: EmbeddedState = {
   searchable: false,
   navRejected: false,
   pageTitle: null,
+  pageTitleAddress: null,
   accountMenu: null,
   view: { actionsSlot: null, searchQuery: "" },
 };
@@ -278,16 +296,10 @@ export const embeddedApp = {
       update({ activeAppId });
       return;
     }
-    update({
-      activeAppId,
-      nav: null,
-      navRejected: false,
-      search: null,
-      searchable: false,
-      pageTitle: null,
-      accountMenu: null,
-    });
+    update({ activeAppId, ...NOTHING_HANDED_OVER });
   },
+  /** Takes back everything the open app handed over, keeping its page open (it has failed). */
+  clearHandedOver: () => update(NOTHING_HANDED_OVER),
   /** Records how an app is laid out, once its code has loaded. */
   setMode: (appId: string, mode: EmbedMode) => {
     if (state.modes[appId] !== mode) update({ modes: { ...state.modes, [appId]: mode } });
@@ -307,7 +319,11 @@ export const embeddedApp = {
   setSearch: (search: EmbeddedSearchResults | null) => update({ search: validSearchResults(search), searchable: true }),
   /** Sets the open page's name. */
   setPageTitle: (pageTitle: string | null) => {
-    if (state.pageTitle !== pageTitle) update({ pageTitle });
+    // The app's own router has already moved when it sends the title, so the browser's address is the page it names.
+    const pageTitleAddress = pageTitle === null ? null : window.location.pathname + window.location.search;
+    if (state.pageTitle !== pageTitle || state.pageTitleAddress !== pageTitleAddress) {
+      update({ pageTitle, pageTitleAddress });
+    }
   },
   /** Sets the entries the open app adds to the account menu; malformed ones are left out. */
   setAccountMenu: (accountMenu: EmbeddedMenuItem[] | null) => update({ accountMenu: validMenuItems(accountMenu) }),

@@ -171,6 +171,12 @@ export default function EmbeddedAppPage({ app }: { app: EmbeddedAppConfig }) {
   }
   return (
     <RemoteBoundary
+      // A failed app can no longer report, and what it already handed over (account
+      // entries, an unanswered search) would point into the broken page.
+      onError={() => {
+        publisher.retire();
+        embeddedApp.clearHandedOver();
+      }}
       // The reason stays out of the page: it names files and addresses of
       // another deployment. RemoteBoundary writes it to the console.
       fallback={() => (

@@ -33,8 +33,22 @@ import type { PerspectiveSection } from "@constants/perspectives";
  * `matchPath` rather than `startsWith` so the comparison is by path segment —
  * `/me/leave/general` must not claim `/me/leave/generalization`.
  */
-export function onPathOrBelow(path: string, pathname: string): boolean {
-  return Boolean(matchPath({ path, end: false }, pathname));
+export function onPathOrBelow(path: string, pathname: string, search = ""): boolean {
+  return pathMatches(path, pathname, search, false);
+}
+
+/**
+ * Whether a rail path matches the URL. A path may carry a query (`/csm/cases?status=open`);
+ * its route part is matched against `pathname`, and each of its query parameters must be
+ * in `search` with the same value, so rows that differ only by query tell the URL apart.
+ */
+function pathMatches(path: string, pathname: string, search: string, end: boolean): boolean {
+  const [route, query] = path.split("?", 2);
+  if (!matchPath({ path: route, end }, pathname)) return false;
+  if (!query) return true;
+  const have = new URLSearchParams(search);
+  for (const [key, value] of new URLSearchParams(query)) if (have.get(key) !== value) return false;
+  return true;
 }
 
 /**
@@ -49,13 +63,14 @@ export function onPathOrBelow(path: string, pathname: string): boolean {
 export function activeGroupIds(
   sections: readonly PerspectiveSection[],
   pathname: string,
+  search = "",
 ): Set<string> {
   const ids = new Set<string>();
   for (const s of sections) {
     // A tabbed app is one row. Its children are screens for pins and for
     // lighting that row, not an accordion to open.
     if (s.inTabs) continue;
-    if (s.children?.some((c) => c.path && onPathOrBelow(c.path, pathname))) {
+    if (s.children?.some((c) => c.path && onPathOrBelow(c.path, pathname, search))) {
       ids.add(s.id);
     }
   }
@@ -74,29 +89,32 @@ export function activeGroupIds(
  * kept as a child so pins can name it. Those children are not rows, so the
  * app's row is what lights.
  */
-function holdsTabbedScreen(section: PerspectiveSection, pathname: string): boolean {
-  if (section.path && onPathOrBelow(section.path, pathname)) return true;
-  return section.children?.some((c) => c.path && onPathOrBelow(c.path, pathname)) ?? false;
+function holdsTabbedScreen(section: PerspectiveSection, pathname: string, search: string): boolean {
+  if (section.path && onPathOrBelow(section.path, pathname, search)) return true;
+  return section.children?.some((c) => c.path && onPathOrBelow(c.path, pathname, search)) ?? false;
 }
 
 export function activeItemId({
   sections,
   pathname,
+  search = "",
   overviewPath,
   overviewId,
 }: {
   sections: readonly PerspectiveSection[];
   pathname: string;
+  /** The URL's query, for rows whose path carries one. */
+  search?: string;
   overviewPath?: string;
   overviewId: string;
 }): string {
   for (const s of sections) {
     // Before the child walk. A tabbed app's screens match exactly, and
     // returning the child would light a row the rail does not render.
-    if (s.inTabs && holdsTabbedScreen(s, pathname)) return s.id;
-    if (s.path && matchPath(s.path, pathname)) return s.id;
+    if (s.inTabs && holdsTabbedScreen(s, pathname, search)) return s.id;
+    if (s.path && pathMatches(s.path, pathname, search, true)) return s.id;
     for (const c of s.children ?? []) {
-      if (c.path && matchPath(c.path, pathname)) return c.id;
+      if (c.path && pathMatches(c.path, pathname, search, true)) return c.id;
     }
   }
   if (overviewPath && matchPath(overviewPath, pathname)) return overviewId;
@@ -107,8 +125,8 @@ export function activeItemId({
   // happens to be authored in.
   let best: { id: string; depth: number } | undefined;
   const consider = (id: string, path: string) => {
-    if (!onPathOrBelow(path, pathname)) return;
-    const depth = path.split("/").filter(Boolean).length;
+    if (!onPathOrBelow(path, pathname, search)) return;
+    const depth = path.split("?")[0].split("/").filter(Boolean).length;
     if (!best || depth > best.depth) best = { id, depth };
   };
   for (const s of sections) {

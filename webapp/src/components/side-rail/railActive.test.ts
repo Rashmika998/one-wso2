@@ -342,3 +342,34 @@ describe("visibleOutboundRowsOf", () => {
     expect(rows.map((row) => row.id)).toEqual(["site"]);
   });
 });
+
+describe("rows whose path carries a query", () => {
+  const rows: PerspectiveSection[] = [
+    {
+      id: "cases",
+      label: "Cases",
+      children: [
+        { id: "cases.open", label: "Open", path: "/csm/cases?status=open" },
+        { id: "cases.closed", label: "Closed", path: "/csm/cases?status=closed" },
+        { id: "cases.all", label: "All", path: "/csm/all" },
+      ],
+    },
+  ];
+
+  it("lights the row whose query is in the URL, and opens its group", () => {
+    const at = (search: string) =>
+      activeItemId({ sections: rows, pathname: "/csm/cases", search, overviewId: "overview" });
+    expect(at("?status=open")).toBe("cases.open");
+    expect(at("?status=closed&page=2")).toBe("cases.closed");
+    expect(activeGroupIds(rows, "/csm/cases", "?status=open")).toEqual(new Set(["cases"]));
+  });
+
+  it("lights none of them when the URL has no matching query", () => {
+    expect(activeItemId({ sections: rows, pathname: "/csm/cases", search: "", overviewId: "overview" })).toBe("");
+    expect(activeGroupIds(rows, "/csm/cases", "?status=pending")).toEqual(new Set());
+  });
+
+  it("still lights a row with no query whatever the URL's query is", () => {
+    expect(activeItemId({ sections: rows, pathname: "/csm/all", search: "?x=1", overviewId: "overview" })).toBe("cases.all");
+  });
+});

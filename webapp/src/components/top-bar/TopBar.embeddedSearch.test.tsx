@@ -65,6 +65,7 @@ function renderAt(path: string) {
 }
 
 const searchBox = () => screen.getByRole("combobox");
+const selectedOption = () => screen.getAllByRole("option").find((o) => o.getAttribute("aria-selected") === "true");
 
 beforeEach(() => {
   mockNavigate.mockClear();
@@ -141,12 +142,15 @@ describe("TopBar search inside a loaded app", () => {
     await userEvent.type(searchBox(), "dash");
     await userEvent.keyboard("{ArrowDown}");
     // A row of One WSO2's own is highlighted before the app has answered.
-    expect(searchBox()).toHaveAttribute("aria-activedescendant");
+    const before = selectedOption();
+    expect(before).toBeDefined();
     csmAnswers("dash", [caseResult, pageResult]);
+    // The app's results are listed first, and the highlight is still on the same row.
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent("CS0001");
+    expect(selectedOption()?.textContent).toBe(before!.textContent);
     await userEvent.keyboard("{Enter}");
-    // Enter opens the row that was highlighted, not whatever now sits at its old position.
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
     expect(mockNavigate).not.toHaveBeenCalledWith("/csm/cases/1");
-    expect(mockNavigate).not.toHaveBeenCalledWith("/csm/dashboard");
   });
 
   it("offers no chip for an app that never answers searches", () => {

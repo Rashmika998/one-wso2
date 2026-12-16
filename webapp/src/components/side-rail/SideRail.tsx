@@ -268,8 +268,8 @@ function PerspectiveRail({
   // hide the row marking where you are — but that is now a state the user chose,
   // which is how every other accordion behaves.
   const activeGroupIds = useMemo(
-    () => activeGroupIdsFor(sections, location.pathname),
-    [sections, location.pathname],
+    () => activeGroupIdsFor(sections, location.pathname, location.search),
+    [sections, location.pathname, location.search],
   );
 
   // Oxygen wants a Record, not a Set.
@@ -298,10 +298,11 @@ function PerspectiveRail({
     return activeItemIdFor({
       sections,
       pathname: location.pathname,
+      search: location.search,
       overviewPath: active.path,
       overviewId: OVERVIEW_ID,
     });
-  }, [sections, active.path, location.pathname, novera]);
+  }, [sections, active.path, location.pathname, location.search, novera]);
 
   // Scroll a canvas anchor into view. If we're on a sub-route of the
   // perspective (e.g. a Leave screen) rather than its overview page, jump to

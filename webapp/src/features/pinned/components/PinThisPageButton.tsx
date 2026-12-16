@@ -23,6 +23,7 @@ import { MAX_PINNED } from "@features/pinned/pinnedStore";
 import { pinnableRoute } from "@features/pinned/pinnableRoute";
 import { usePinnedEntries, useTogglePin } from "@features/pinned/usePinned";
 import { useNotifications } from "@context/notifications/NotificationsContext";
+import { useAsgardeoSub } from "@hooks/useAsgardeoSub";
 import { embeddedAppForPath } from "@config/microfrontends";
 import { useEmbeddedApp } from "@/remotes/embeddedApp";
 
@@ -38,9 +39,14 @@ export default function PinThisPageButton(): JSX.Element | null {
   const pinned = usePinnedEntries();
   const toggle = useTogglePin();
   const { showWarning } = useNotifications();
+  const { state: identity } = useAsgardeoSub();
   // A loaded app's page is named by the app (a case's subject, a menu page's
   // name); this app's registry knows only where the app is mounted.
-  const embeddedTitle = useEmbeddedApp((s) => s.pageTitle);
+  // The title is used only while it names this page: after a move, until the app
+  // sends the new one, the route's own label stands in.
+  const embeddedTitle = useEmbeddedApp((s) =>
+    s.pageTitleAddress === location.pathname + location.search ? s.pageTitle : null,
+  );
   const embedded = embeddedAppForPath(location.pathname);
   if (!isSignedIn) return null;
 
@@ -50,6 +56,9 @@ export default function PinThisPageButton(): JSX.Element | null {
   const isPinned = pinned.some((e) => e.kind === entry.kind && e.id === entry.id);
 
   const onClick = () => {
+    // A page of a loaded app is written under the signed-in user's own bucket only: until
+    // the user is confirmed, the store may still point at the one remembered from before.
+    if (embedded && identity.status !== "ready") return;
     // No local state needed: the store fires its change event on a successful
     // write, which `usePinnedEntries` listens for, so the icon follows the list.
     if (toggle(entry) === "at-capacity") {

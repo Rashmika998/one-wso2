@@ -119,6 +119,25 @@ describe("what the open app handed over", () => {
     const s = embeddedApp.getState();
     expect([s.nav, s.search, s.pageTitle, s.accountMenu, s.searchable]).toEqual([null, null, null, null, false]);
   });
+
+  it("takes back what a failed app handed over, keeping its page open", () => {
+    embeddedApp.setActiveApp("csm");
+    embeddedApp.setNav([item]);
+    embeddedApp.setSearch({ query: "q", loading: true, results: [] });
+    embeddedApp.setPageTitle("Dashboards");
+    embeddedApp.setAccountMenu([{ id: "p", label: "Profile", onSelect: () => {} }]);
+    embeddedApp.clearHandedOver();
+    const s = embeddedApp.getState();
+    expect([s.nav, s.search, s.pageTitle, s.pageTitleAddress, s.accountMenu, s.searchable]).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      false,
+    ]);
+    expect(s.activeAppId).toBe("csm");
+  });
 });
 
 describe("opening and closing an app's page", () => {
