@@ -1930,12 +1930,12 @@ export const otherAppPaths: Readonly<Record<string, string>> = Object.fromEntrie
 );
 
 // CSM's entry (see microfrontends.ts), by the names the rest of the app already uses for it.
-const CSM_APP = EMBEDDED_APPS.find((app) => app.id === "csm")!;
-export const csmRemoteEntryUrl: string = CSM_APP.remoteEntryUrl;
+const CSM_APP = EMBEDDED_APPS.find((app) => app.id === "csm");
+export const csmRemoteEntryUrl: string = CSM_APP?.remoteEntryUrl ?? "";
 export function isCsmRemoteConfigured(): boolean {
   return Boolean(csmRemoteEntryUrl);
 }
-export const CSM_BASE_PATH = CSM_APP.basePath;
+export const CSM_BASE_PATH = CSM_APP?.basePath ?? "/csm";
 
 // Infra Portal backend (infra-operations/apps/infra-portal/backend).
 // Same Choreo Bearer → x-jwt-assertion rewrite as leave. Empty string =

@@ -97,6 +97,21 @@ describe("router sync", () => {
     expect(popstates).toBe(2);
   });
 
+  it("does not announce Back or Forward, which the browser has already told the app", () => {
+    renderHost();
+    act(() => {
+      navigate("/csm/cases");
+    });
+    act(() => {
+      navigate("/csm/support");
+    });
+    expect(popstates).toBe(2);
+    act(() => {
+      handle.navigate!(-1);
+    });
+    expect(popstates).toBe(2);
+  });
+
   it("announces a move here back to where the app last was, once something else came between", () => {
     renderHost();
     act(() => appMoved({ pathname: "/csm/cases", search: "", hash: "" }));

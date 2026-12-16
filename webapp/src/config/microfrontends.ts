@@ -77,7 +77,12 @@ export const connectedEmbeddedApps: readonly EmbeddedAppConfig[] = EMBEDDED_APPS
   Boolean(app.remoteEntryUrl),
 );
 
+/** True when `path` is `base` or a page under it (`/csm` and `/csm/cases`, not `/csmx`). */
+export function isAtOrUnderPath(path: string, base: string): boolean {
+  return path === base || path.startsWith(`${base}/`);
+}
+
 /** The app mounted at or above this path, connected or not, if any. */
 export function embeddedAppForPath(pathname: string): EmbeddedAppConfig | undefined {
-  return EMBEDDED_APPS.find((app) => pathname === app.basePath || pathname.startsWith(`${app.basePath}/`));
+  return EMBEDDED_APPS.find((app) => isAtOrUnderPath(pathname, app.basePath));
 }

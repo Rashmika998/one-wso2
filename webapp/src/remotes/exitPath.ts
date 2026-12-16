@@ -15,13 +15,8 @@
 // under the License.
 
 import { landingPath, landingPathFor } from "@config/landingConfig";
-import type { EmbeddedAppConfig } from "@config/microfrontends";
+import { isAtOrUnderPath, type EmbeddedAppConfig } from "@config/microfrontends";
 import { findPerspectiveByKey } from "@constants/perspectives";
-
-/** True when `path` is `base` or a page under it. */
-function isAtOrUnder(path: string, base: string): boolean {
-  return path === base || path.startsWith(`${base}/`);
-}
 
 /**
  * Where "Back to One App" goes: the person's landing page, unless that leads
@@ -32,7 +27,7 @@ function isAtOrUnder(path: string, base: string): boolean {
 export function exitPath(app: EmbeddedAppConfig, landing: string = landingPath()): string {
   const perspective = findPerspectiveByKey(app.perspective);
   const leadsIntoApp =
-    isAtOrUnder(landing, app.basePath) ||
-    Boolean(perspective?.forwardsToFirstItem && perspective.path && isAtOrUnder(landing, perspective.path));
+    isAtOrUnderPath(landing, app.basePath) ||
+    Boolean(perspective?.forwardsToFirstItem && perspective.path && isAtOrUnderPath(landing, perspective.path));
   return leadsIntoApp ? landingPathFor(undefined) : landing;
 }

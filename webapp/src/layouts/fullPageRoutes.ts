@@ -37,11 +37,8 @@ export function isFullPageLocation(location: { pathname: string; search: string 
 }
 
 /**
- * Where an app loaded from its own deployment (EMBEDDED_APPS; CSM at `/csm`)
- * fills this shell. The top bar and the rail stay; the app takes the rest edge
- * to edge, with no padding or footer around it, and hands the rail its own
- * menu. A build that predates this draws its own header and sidebar, and is
- * then given the whole page instead (see embeddedApp's `modes`).
+ * Whether the location is at or under the path an EMBEDDED_APPS entry is
+ * mounted at (CSM at `/csm`), whether or not that app is connected.
  */
 export function isEmbeddedAppLocation(location: { pathname: string }): boolean {
   return embeddedAppForPath(location.pathname) !== undefined;

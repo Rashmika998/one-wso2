@@ -167,18 +167,20 @@ export default function TopBar({
   // The dropdown's rows: the Best Match app, its first related screens, then
   // "Show all results" (the same search the results page runs).
   const results = useSearchResults(searchQuery, userCaps);
-  // The app runs its own search for the text and hands the results back (see HostShell).
+  // The app runs its own search for the text and hands the results back.
   useEffect(() => {
     embeddedApp.setSearchQuery(searchingEmbedded ? searchQuery.trim() : "");
   }, [searchingEmbedded, searchQuery]);
   useEffect(() => () => embeddedApp.setSearchQuery(""), []);
   const embeddedSearch = useEmbeddedApp((s) => s.search);
   const embeddedCurrent = searchingEmbedded && embeddedSearch?.query === searchQuery.trim() ? embeddedSearch : null;
-  const embeddedLoading = searchingEmbedded && Boolean(searchQuery.trim()) && (!embeddedCurrent || embeddedCurrent.loading);
+  const embeddedLoading =
+    searchingEmbedded && Boolean(searchQuery.trim()) && (!embeddedCurrent || embeddedCurrent.loading);
   const suggestions = useMemo<Suggestion[]>(() => {
     if (!results.trimmed) return [];
     const ownRows = suggestionsFor(results.primaryApp, results.subApps);
-    const embeddedRows: Suggestion[] = (embeddedCurrent?.results ?? []).slice(0, SUGGESTED_EMBEDDED_RESULTS).map((r) => ({
+    const embeddedResults = (embeddedCurrent?.results ?? []).slice(0, SUGGESTED_EMBEDDED_RESULTS);
+    const embeddedRows: Suggestion[] = embeddedResults.map((r) => ({
       id: `embedded-${r.key}`,
       entry: null,
       kind: "embedded",
@@ -555,7 +557,7 @@ export default function TopBar({
 
       <Header.Actions>
         {/* Room for the loaded app's own buttons (CSM's recently viewed) while it
-            runs here; the app draws them into this element itself (see HostShell). */}
+            runs here; the app draws them into this element itself */}
         {inEmbeddedApp && (
           <Box ref={embeddedActionsRef} sx={{ display: "flex", alignItems: "center" }} />
         )}

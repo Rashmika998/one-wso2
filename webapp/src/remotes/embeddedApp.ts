@@ -28,13 +28,19 @@ export type EmbeddedIcon = ComponentType<{ size?: number | string }>;
 
 /** One top-level section of an app's menu. `path` is inside the app, without its base path. */
 export interface EmbeddedNavItem {
+  /** Unique among the app's items; part of the rail row's id. */
   id: string;
+  /** The row's text. */
   label: string;
+  /** Where the row goes, inside the app: starts with `/`, without the base path. */
   path: string;
+  /** Drawn beside the label; a plain icon is drawn when absent. */
   icon?: EmbeddedIcon;
+  /** Marks the row as a preview feature. */
   preview?: boolean;
 }
 
+/** The kinds of result an app's search can return; each is listed with its own icon and heading. */
 export const EMBEDDED_SEARCH_RESULT_KINDS = [
   "case",
   "incident",
@@ -45,34 +51,50 @@ export const EMBEDDED_SEARCH_RESULT_KINDS = [
   "recent",
   "page",
 ] as const;
+/** One of `EMBEDDED_SEARCH_RESULT_KINDS`. */
 export type EmbeddedSearchResultKind = (typeof EMBEDDED_SEARCH_RESULT_KINDS)[number];
 
 /** One result of an app's own search. `path` is inside the app, without its base path. */
 export interface EmbeddedSearchResult {
+  /** Unique among the results of one search. */
   key: string;
+  /** Which kind of result this is. */
   kind: EmbeddedSearchResultKind;
+  /** The result's title. */
   label: string;
+  /** A second, smaller line under the title. */
   sublabel?: string;
+  /** Where the result opens, inside the app: starts with `/`, without the base path. */
   path: string;
 }
 
+/** An app's answer to what is typed in the search box. */
 export interface EmbeddedSearchResults {
+  /** The text these results are for; ignored once the box holds something else. */
   query: string;
+  /** True while the app is still searching. */
   loading: boolean;
+  /** The results found so far. */
   results: EmbeddedSearchResult[];
 }
 
 /** An entry an app adds to this app's account menu. */
 export interface EmbeddedMenuItem {
+  /** Unique among the app's entries. */
   id: string;
+  /** The entry's text. */
   label: string;
+  /** Drawn beside the label; a plain icon is drawn when absent. */
   icon?: EmbeddedIcon;
+  /** Called when the person picks the entry; the app draws any dialog itself. */
   onSelect: () => void;
 }
 
 /** What this app shows the open app: where to draw its buttons, what is typed in the search box, and the theme. */
 export interface EmbeddedView {
+  /** The place in the top bar where the app draws its own buttons (with a portal); null when there is none. */
   actionsSlot: HTMLElement | null;
+  /** What is typed in the search box. */
   searchQuery: string;
   /** This app's theme as Oxygen UI exports it ("AcrylicOrangeTheme"); the open app draws with the same. */
   themeName?: string;
@@ -86,6 +108,7 @@ export interface EmbeddedView {
  */
 export type EmbedMode = "unknown" | "shell" | "full-page";
 
+/** Everything the embedded apps hand this app, and what this app shows them. */
 export interface EmbeddedState {
   /** The app whose page is open, which the live entries below belong to; null when none is. */
   activeAppId: string | null;
@@ -98,6 +121,7 @@ export interface EmbeddedState {
    * every section its deployment offers, whatever the user's role.
    */
   defaultNavs: Readonly<Record<string, EmbeddedNavItem[]>>;
+  /** The open app's results for what is typed in the search box. */
   search: EmbeddedSearchResults | null;
   /**
    * Whether the open app answers searches. Set the first time it hands over
@@ -110,8 +134,11 @@ export interface EmbeddedState {
    * opened, which may differ from what it means to show.
    */
   navRejected: boolean;
+  /** The open page's name, used when it is pinned. */
   pageTitle: string | null;
+  /** The entries the open app adds to the account menu. */
   accountMenu: EmbeddedMenuItem[] | null;
+  /** What this app shows the open app. */
   view: EmbeddedView;
 }
 
@@ -135,7 +162,6 @@ const MEMO = Symbol.for("react.memo");
  * A component React can render: a function (or class); a forwardRef with its
  * render function; or a memo wrapping any of these, followed down the chain.
  * Any other object, `{}` or a memo with nothing inside, would throw when drawn.
- * (Drawing is also guarded, see safeIcon, as a shape says nothing of a throw.)
  */
 function isComponent(value: unknown, depth = 0): boolean {
   if (typeof value === "function") return true;
@@ -149,12 +175,17 @@ function isIconOrAbsent(value: unknown): boolean {
   return value === undefined || isComponent(value);
 }
 
+/** A path inside the app: a string that starts with `/`, so the link built from it is not broken. */
+function isAppPath(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("/");
+}
+
 function isNavItem(value: unknown): value is EmbeddedNavItem {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.label === "string" &&
-    typeof value.path === "string" &&
+    isAppPath(value.path) &&
     isIconOrAbsent(value.icon)
   );
 }
@@ -173,7 +204,7 @@ function isSearchResult(value: unknown): value is EmbeddedSearchResult {
     isRecord(value) &&
     typeof value.key === "string" &&
     typeof value.label === "string" &&
-    typeof value.path === "string" &&
+    isAppPath(value.path) &&
     (value.sublabel === undefined || typeof value.sublabel === "string") &&
     (EMBEDDED_SEARCH_RESULT_KINDS as readonly unknown[]).includes(value.kind)
   );
@@ -226,8 +257,11 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The store the embedded apps report to and the rail, top bar and account menu read from. */
 export const embeddedApp = {
+  /** The current state. */
   getState: (): EmbeddedState => state,
+  /** Calls `listener` after every change; returns how to stop. */
   subscribe,
   /**
    * Marks whose page is open. Opening keeps what the app has already handed
@@ -254,30 +288,38 @@ export const embeddedApp = {
       accountMenu: null,
     });
   },
+  /** Records how an app is laid out, once its code has loaded. */
   setMode: (appId: string, mode: EmbedMode) => {
     if (state.modes[appId] !== mode) update({ modes: { ...state.modes, [appId]: mode } });
   },
+  /** Stores the open app's live menu; null means none yet, and a malformed menu is rejected. */
   setNav: (nav: EmbeddedNavItem[] | null) => {
     const valid = nav === null ? null : validNavItems(nav);
     // null is "no menu (yet)"; a malformed one is remembered as rejected.
     update({ nav: valid, navRejected: nav !== null && valid === null });
   },
+  /** Stores an app's menu as listed before it is opened; ignored when malformed. */
   setDefaultNav: (appId: string, items: unknown) => {
     const valid = validNavItems(items);
     if (valid) update({ defaultNavs: { ...state.defaultNavs, [appId]: valid } });
   },
   // Any call, even null, says the app answers searches (see `searchable`).
   setSearch: (search: EmbeddedSearchResults | null) => update({ search: validSearchResults(search), searchable: true }),
+  /** Sets the open page's name. */
   setPageTitle: (pageTitle: string | null) => {
     if (state.pageTitle !== pageTitle) update({ pageTitle });
   },
+  /** Sets the entries the open app adds to the account menu; malformed ones are left out. */
   setAccountMenu: (accountMenu: EmbeddedMenuItem[] | null) => update({ accountMenu: validMenuItems(accountMenu) }),
+  /** Sets the top-bar element the open app draws its buttons into. */
   setActionsSlot: (actionsSlot: HTMLElement | null) => {
     if (state.view.actionsSlot !== actionsSlot) update({ view: { ...state.view, actionsSlot } });
   },
+  /** Sets what is typed in the search box. */
   setSearchQuery: (searchQuery: string) => {
     if (state.view.searchQuery !== searchQuery) update({ view: { ...state.view, searchQuery } });
   },
+  /** Sets this app's theme, by its Oxygen UI export name. */
   setThemeName: (themeName: string) => {
     if (state.view.themeName !== themeName) update({ view: { ...state.view, themeName } });
   },
@@ -285,9 +327,13 @@ export const embeddedApp = {
 
 /** What a mounted app is handed to report through; see createPublisher. */
 export interface EmbeddedPublisher {
+  /** Sets the open app's live menu; see `embeddedApp.setNav`. */
   setNav: (items: EmbeddedNavItem[] | null) => void;
+  /** Sets the app's search results; the first call, even null, marks the app as searchable. */
   setSearchResults: (results: EmbeddedSearchResults | null) => void;
+  /** Sets the open page's name. */
   setPageTitle: (title: string | null) => void;
+  /** Sets the entries the app adds to the account menu. */
   setAccountMenu: (items: EmbeddedMenuItem[] | null) => void;
   /** Called when the app's page opens (again, in development's double mount). */
   revive: () => void;
@@ -324,7 +370,10 @@ export function createPublisher(): EmbeddedPublisher {
 }
 
 /** An app's menu as the rail should list it: live while it runs, else as its deployment lists it. */
-export function menuFor(s: EmbeddedState, appId: string): EmbeddedNavItem[] | null {
+export function menuFor(
+  s: Pick<EmbeddedState, "activeAppId" | "nav" | "navRejected" | "defaultNavs">,
+  appId: string,
+): EmbeddedNavItem[] | null {
   if (s.activeAppId === appId) {
     if (s.navRejected) return null;
     if (s.nav) return s.nav;

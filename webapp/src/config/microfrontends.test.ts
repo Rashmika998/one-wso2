@@ -53,4 +53,19 @@ describe("microfrontends", () => {
     expect(embeddedAppForPath("/csmx")).toBeUndefined();
     expect(embeddedAppForPath("/customer-success")).toBeUndefined();
   });
+
+  it("declares the same perspective as each app's OTHER_APPS entry", async () => {
+    const { EMBEDDED_APPS } = await load({});
+    const { OTHER_APPS } = await import("@constants/otherApps");
+    for (const app of EMBEDDED_APPS) {
+      expect(OTHER_APPS.find((o) => o.id === app.id)?.perspective, app.id).toBe(app.perspective);
+    }
+  });
+
+  it("matches a path at or under a base path, not one that only starts with it", async () => {
+    const { isAtOrUnderPath } = await load({});
+    expect(isAtOrUnderPath("/csm", "/csm")).toBe(true);
+    expect(isAtOrUnderPath("/csm/cases/1", "/csm")).toBe(true);
+    expect(isAtOrUnderPath("/csmx", "/csm")).toBe(false);
+  });
 });

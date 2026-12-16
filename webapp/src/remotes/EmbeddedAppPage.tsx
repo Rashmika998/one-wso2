@@ -14,7 +14,15 @@
 // specific language governing permissions and limitations
 // under the License.
 
-import { createElement, Suspense, useLayoutEffect, useMemo, useState, type ComponentType, type LazyExoticComponent } from "react";
+import {
+  createElement,
+  Suspense,
+  useLayoutEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+  type LazyExoticComponent,
+} from "react";
 import { useNavigate } from "react-router";
 import { useAsgardeo } from "@asgardeo/react";
 import { Alert, Box, Button, CircularProgress, Link } from "@wso2/oxygen-ui";
@@ -100,10 +108,8 @@ const REMOTES: ReadonlyMap<string, LazyExoticComponent<ComponentType<RemoteAppPr
 );
 
 /**
- * An app loaded from its own deployment (an entry of EMBEDDED_APPS), inside
- * this app's top bar and side menu (a build that predates that takes the whole
- * page, with its own header and a link back here). It shares this app's
- * sign-in, so it shows no login of its own.
+ * The page for an app loaded from its own deployment (an entry of
+ * EMBEDDED_APPS). It shares this app's sign-in, so it shows no login of its own.
  */
 export default function EmbeddedAppPage({ app }: { app: EmbeddedAppConfig }) {
   const navigate = useNavigate();

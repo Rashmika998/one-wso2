@@ -46,6 +46,12 @@ describe("checking what an app hands over", () => {
     expect(validNavItems("not a list")).toBeNull();
   });
 
+  it("refuses a path that does not start with a slash, which would build a broken link", () => {
+    expect(validNavItems([{ ...item, path: "dashboard" }])).toBeNull();
+    const result = { key: "c1", kind: "case", label: "CS1", path: "cases/1" };
+    expect(validSearchResults({ query: "cs", loading: false, results: [result] })?.results).toEqual([]);
+  });
+
   it("never stores a malformed menu, live or listed early", () => {
     embeddedApp.setActiveApp("csm");
     embeddedApp.setNav([null] as never);

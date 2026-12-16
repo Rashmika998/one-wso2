@@ -33,6 +33,10 @@ export interface Suggestion {
   id: string;
   /** What the row opens; null for "Show all results", "Ask Novera" and a CSM result. */
   entry: AppResult | null;
+  /**
+   * What the row is: the best match, a suggested screen, "all results", "ask Novera",
+   * or an "embedded" result from an app loaded inside One WSO2.
+   */
   kind: "best" | "screen" | "all" | "novera" | "embedded";
   /** A result from the app loaded inside One WSO2 (CSM), for kind "embedded". */
   embedded?: EmbeddedSearchResult;

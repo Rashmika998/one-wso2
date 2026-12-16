@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 import { useEffect, useRef } from "react";
-import { useLocation } from "react-router";
+import { useLocation, useNavigationType } from "react-router";
 
 // Keeps this app's router and a loaded app's router on the same page.
 //
@@ -58,10 +58,13 @@ export function appMoved(location: Address = window.location): void {
  */
 export function useFollowHostMoves(): void {
   const location = useLocation();
+  const navigationType = useNavigationType();
   const lastKey = useRef(location.key);
   useEffect(() => {
     if (lastKey.current === location.key) return;
     lastKey.current = location.key;
+    // Back or Forward: the browser has already told the app, as it told this router.
+    if (navigationType === "POP") return;
     if (addressOf(location) === appAddress) return;
     appAddress = null;
     announceMove();

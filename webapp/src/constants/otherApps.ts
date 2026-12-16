@@ -15,6 +15,7 @@
 // under the License.
 
 import { otherAppGroups, otherAppPaths, otherAppUrls } from "@config/apiConfig";
+import { isAtOrUnderPath } from "@config/microfrontends";
 import {
   BookUserIcon,
   ChartLineIcon,
@@ -449,7 +450,7 @@ export function perspectiveOfLoadedApp(
   paths: Readonly<Record<string, string>> = otherAppPaths,
 ): OtherAppPerspective | undefined {
   for (const [id, path] of Object.entries(paths)) {
-    if (pathname !== path && !pathname.startsWith(`${path}/`)) continue;
+    if (!isAtOrUnderPath(pathname, path)) continue;
     return OTHER_APPS.find((app) => app.id === id)?.perspective;
   }
   return undefined;

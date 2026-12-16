@@ -30,7 +30,7 @@ import AppShellLayout from "@layouts/AppShellLayout";
 import IdleTimeoutProvider from "@context/idle-timeout/IdleTimeoutProvider";
 import SessionExpiryWatcher from "@components/session-expiry/SessionExpiryWatcher";
 import PageErrorBoundary from "@components/error-boundary/PageErrorBoundary";
-import { isEdgeToEdgeLocation, isEmbeddedAppLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
+import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "@layouts/fullPageRoutes";
 import { NoveraHistoryProvider } from "@features/novera/NoveraHistoryProvider";
 import { embeddedAppForPath } from "@config/microfrontends";
 import { useEmbeddedApp } from "@/remotes/embeddedApp";
@@ -71,9 +71,9 @@ export default function AppLayout(): JSX.Element {
   const tourHoldsLauncher = useRef(false);
   const location = useLocation();
   const mainRef = useRef<HTMLDivElement>(null);
-  const embeddedPath = embeddedAppForPath(location.pathname);
-  const embedMode = useEmbeddedApp((s) => (embeddedPath ? s.modes[embeddedPath.id] : undefined));
-  const embedded = isEmbeddedAppLocation(location);
+  const embeddedAppHere = embeddedAppForPath(location.pathname);
+  const embedMode = useEmbeddedApp((s) => (embeddedAppHere ? s.modes[embeddedAppHere.id] : undefined));
+  const embedded = embeddedAppHere !== undefined;
 
   const { state: shellState, actions: shellActions } = useAppShell({
     initialCollapsed: readCollapsed(),

@@ -363,8 +363,6 @@ export default function App() {
           <Route path="engineering/umt/release-chunks/new" element={<UmtCreateReleaseChunkPage />} />
           <Route path="engineering/umt/statistics" element={<UmtStatisticsPage />} />
           <Route path="infra" element={<InfraPerspectiveLanding />} />
-          {/* Customer Success: links to apps outside One WSO2, so its landing
-              lists them (see LinkedAppsLanding). */}
           {/* Customer Success opens on CSM when CSM is loaded inside One WSO2 (see its
               `forwardsToFirstItem`); otherwise it lists its links out. */}
           <Route

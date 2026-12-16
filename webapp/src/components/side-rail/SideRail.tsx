@@ -44,12 +44,10 @@ import {
 } from "./railBadge";
 import { usePerspectiveVisibility } from "./usePerspectiveVisibility";
 import { useRailBadges } from "./useRailBadges";
-import { withEmbeddedMenu } from "./embeddedMenu";
-import { useEmbeddedApp } from "@/remotes/embeddedApp";
+import { withEmbeddedMenu, type EmbeddedMenu } from "./embeddedMenu";
+import { menuFor, useEmbeddedApp } from "@/remotes/embeddedApp";
 import { ensureDefaultNav } from "@/remotes/defaultNav";
-import { menuFor } from "@/remotes/embeddedApp";
 import { connectedEmbeddedApps } from "@config/microfrontends";
-import type { EmbeddedMenu } from "./embeddedMenu";
 
 // Context-sensitive left rail, built on Oxygen's compound `Sidebar`.
 //
@@ -82,7 +80,7 @@ const OVERVIEW_ID = "perspective-overview";
 /** Footer row, outside any perspective — it is a global page, not a section. */
 const SETTINGS_ID = "settings";
 const SETTINGS_PATH = "/settings";
-/** Footer row that collapses or expands the rail. It took the top bar's menu button's place. */
+/** Footer row that collapses or expands the rail. */
 const COLLAPSE_ID = "rail-collapse";
 
 // Left padding for a sub-item, so its label lines up with its parent's label
@@ -204,8 +202,6 @@ function PerspectiveRail({
   const { resolveVisible } = usePerspectiveVisibility();
   const { resolveBadge } = useRailBadges();
 
-  // Memoised because `?? []` would otherwise hand a fresh array to the
-  // dependency lists below on every render, defeating both useMemos.
   // Apps loaded from their own deployment that this perspective lists: each
   // one's row becomes a group of its own menu, as soon as that is known (the
   // live menu while the app runs, else the one its deployment lists; see
@@ -228,19 +224,29 @@ function PerspectiveRail({
     const ids = new Set(visibleAppIds.split(","));
     for (const app of perspectiveApps) if (ids.has(app.id)) ensureDefaultNav(app);
   }, [perspectiveApps, visibleAppIds]);
-  const embeddedState = useEmbeddedApp((s) => s);
+  // Only the fields the menus are built from, so a change elsewhere in the store
+  // (every keystroke in the search box, say) does not re-render the rail.
+  const activeAppId = useEmbeddedApp((s) => s.activeAppId);
+  const liveNav = useEmbeddedApp((s) => s.nav);
+  const navRejected = useEmbeddedApp((s) => s.navRejected);
+  const defaultNavs = useEmbeddedApp((s) => s.defaultNavs);
   const menus = useMemo<EmbeddedMenu[]>(
     () =>
       perspectiveApps.flatMap((app) => {
-        const items = menuFor(embeddedState, app.id);
+        const items = menuFor({ activeAppId, nav: liveNav, navRejected, defaultNavs }, app.id);
         return items ? [{ basePath: app.basePath, items }] : [];
       }),
-    [perspectiveApps, embeddedState],
+    [perspectiveApps, activeAppId, liveNav, navRejected, defaultNavs],
   );
-  const sections = useMemo(
-    () => novera?.sections ?? withEmbeddedMenu(active.sections ?? [], menus, resolveVisible),
-    [novera?.sections, active.sections, menus, resolveVisible],
-  );
+  // `resolveVisible` is a new function on every render, so the sections depend
+  // on the ids it let through instead (the same rows it was asked about).
+  const noveraSections = novera?.sections;
+  const sections = useMemo(() => {
+    if (noveraSections) return noveraSections;
+    const shown = new Set(visibleAppIds.split(","));
+    const appIdAt = (path: string | undefined) => perspectiveApps.find((app) => app.basePath === path)?.id;
+    return withEmbeddedMenu(active.sections ?? [], menus, (section) => shown.has(appIdAt(section.path) ?? ""));
+  }, [noveraSections, active.sections, menus, perspectiveApps, visibleAppIds]);
 
   // The GRC user guide link, served by the GRC backend rather than carried in
   // this perspective's own registry data — see useUserGuideUrl. Fetched only
