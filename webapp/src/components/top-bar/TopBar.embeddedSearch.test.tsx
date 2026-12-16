@@ -135,6 +135,20 @@ describe("TopBar search inside a loaded app", () => {
     expect(searchBox()).not.toHaveAttribute("aria-activedescendant");
   });
 
+  it("keeps the highlight on the row it was on when the app's results arrive in front of it", async () => {
+    openCsm();
+    renderAt("/csm/dashboard");
+    await userEvent.type(searchBox(), "dash");
+    await userEvent.keyboard("{ArrowDown}");
+    // A row of One WSO2's own is highlighted before the app has answered.
+    expect(searchBox()).toHaveAttribute("aria-activedescendant");
+    csmAnswers("dash", [caseResult, pageResult]);
+    await userEvent.keyboard("{Enter}");
+    // Enter opens the row that was highlighted, not whatever now sits at its old position.
+    expect(mockNavigate).not.toHaveBeenCalledWith("/csm/cases/1");
+    expect(mockNavigate).not.toHaveBeenCalledWith("/csm/dashboard");
+  });
+
   it("offers no chip for an app that never answers searches", () => {
     act(() => embeddedApp.setActiveApp("csm"));
     renderAt("/csm/dashboard");

@@ -47,6 +47,8 @@ function announceMove(): void {
  * @param location - Where the app now is; the browser's address by default.
  */
 export function appMoved(location: Address = window.location): void {
+  // Already announced: this app's router has been told, and has nothing new to follow.
+  if (addressOf(location) === appAddress) return;
   appAddress = addressOf(location);
   announceMove();
 }

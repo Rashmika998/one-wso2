@@ -31,7 +31,7 @@ export const SUGGESTED_EMBEDDED_RESULTS = 5;
 /** One row of the dropdown: an app or screen to open, or "Show all results". */
 export interface Suggestion {
   id: string;
-  /** What the row opens; null for "Show all results", "Ask Novera" and a CSM result. */
+  /** What the row opens; null for "Show all results", "Ask Novera" and an embedded app's result. */
   entry: AppResult | null;
   /**
    * What the row is: the best match, a suggested screen, "all results", "ask Novera",

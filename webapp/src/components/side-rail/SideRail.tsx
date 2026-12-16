@@ -80,8 +80,6 @@ const OVERVIEW_ID = "perspective-overview";
 /** Footer row, outside any perspective — it is a global page, not a section. */
 const SETTINGS_ID = "settings";
 const SETTINGS_PATH = "/settings";
-/** Footer row that collapses or expands the rail. */
-const COLLAPSE_ID = "rail-collapse";
 
 // Left padding for a sub-item, so its label lines up with its parent's label
 // rather than with the parent's icon.
@@ -384,10 +382,6 @@ function PerspectiveRail({
       return;
     }
     if (id === OVERVIEW_ID) return;
-    if (id === COLLAPSE_ID) {
-      onToggleCollapsed?.();
-      return;
-    }
     // A link row in the expanded rail: its own anchor opened the site, so
     // running the action too would open it twice. The collapsed rail's flyout
     // draws the row without the link, so there the action is what opens it.
@@ -499,10 +493,13 @@ function PerspectiveRail({
           <Sidebar.ItemLabel>Settings</Sidebar.ItemLabel>
         </Sidebar.Item>
         {onToggleCollapsed && (
-          <Sidebar.Item id={COLLAPSE_ID}>
-            <Sidebar.ItemIcon>{collapsed ? <ChevronsRightIcon /> : <ChevronsLeftIcon />}</Sidebar.ItemIcon>
-            <Sidebar.ItemLabel>{collapsed ? "Expand" : "Collapse"}</Sidebar.ItemLabel>
-          </Sidebar.Item>
+          <Sidebar.CollapseToggle
+            onToggle={onToggleCollapsed}
+            collapseLabel="Collapse"
+            expandLabel="Expand"
+            collapseIcon={<ChevronsLeftIcon />}
+            expandIcon={<ChevronsRightIcon />}
+          />
         )}
         </Box>
       </Sidebar.Footer>

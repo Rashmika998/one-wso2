@@ -188,6 +188,15 @@ export default function TopBar({
     }));
     return [...embeddedRows, ...ownRows];
   }, [results.trimmed, results.primaryApp, results.subApps, embeddedCurrent]);
+  // The app's answer can arrive after a row is highlighted, and its results go in
+  // front of the others. The highlight follows the row it was on (by id), and goes
+  // when that row is gone, so Enter never opens a row the person did not choose.
+  const [seenRowIds, setSeenRowIds] = useState<string[]>([]);
+  const rowIds = suggestions.map((s) => s.id);
+  if (seenRowIds.join("\n") !== rowIds.join("\n")) {
+    setSeenRowIds(rowIds);
+    setActiveIndex(rowIds.indexOf(seenRowIds[activeIndex] ?? ""));
+  }
   const showSuggestions = suggestOpen && suggestions.length > 0;
 
   const closeSuggestions = (): void => {
@@ -261,8 +270,7 @@ export default function TopBar({
 
   return (
     <Header>
-      {/* The app launcher leads the bar, where the menu button used to be; the
-          rail collapses from the button at its own foot. */}
+      {/* The app launcher leads the bar; the rail collapses from the button at its own foot. */}
       <Tooltip title="Switch app">
         <IconButton
           onClick={(e) => onToggleWaffle(e.currentTarget)}

@@ -70,6 +70,13 @@ describe("router sync", () => {
     expect(popstates).toBe(1);
   });
 
+  it("does not announce the same address from the app twice", () => {
+    renderHost();
+    act(() => appMoved({ pathname: "/csm/cases", search: "", hash: "" }));
+    act(() => appMoved({ pathname: "/csm/cases", search: "", hash: "" }));
+    expect(popstates).toBe(1);
+  });
+
   it("announces a move made here exactly once", () => {
     renderHost();
     act(() => {

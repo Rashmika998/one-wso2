@@ -72,6 +72,7 @@ import {
   isCsmConfigured,
   isCsmRemoteConfigured,
   isIsacConfigured,
+  otherAppPaths,
   otherAppUrls,
 } from "@config/apiConfig";
 import { OTHER_APP_CATEGORY, OTHER_APPS, VPN_ONLY_SUFFIX, otherAppItemId } from "@constants/otherApps";
@@ -1670,17 +1671,21 @@ export const DIRECTORY_CATALOG: readonly DirectoryEntry[] = [
 
 /**
  * The Ask Novera entries for the marketplace tools One WSO2 links to: one per
- * tool with an address in `urls`, opening it in a new tab. A tool is found by
+ * tool with an address in `urls`, opening it in a new tab, or, for an app loaded
+ * inside One WSO2 (a path in `paths`), opening its page here. A tool is found by
  * its One WSO2 label, its App Marketplace name and its keywords.
  *
  * @param urls - App id → address; defaults to `ONE_WSO2_OTHER_APP_URLS`.
- * @returns The entries, in registry order; none for a tool with no address.
+ * @param paths - App id → where it is mounted in One WSO2; defaults to `otherAppPaths`.
+ * @returns The entries, in registry order; none for a tool with neither.
  */
 export function otherAppDirectoryEntries(
   urls: Readonly<Record<string, string>> = otherAppUrls,
+  paths: Readonly<Record<string, string>> = otherAppPaths,
 ): DirectoryEntry[] {
   return OTHER_APPS.flatMap((app) => {
-    const href = urls[app.id];
+    const inApp = paths[app.id];
+    const href = inApp ?? urls[app.id];
     // An app with an entry of its own (the CSM portal) is not listed twice.
     if (!href || app.ownSearchEntry) return [];
     const opens = app.vpnOnly ? `${OPENS_IN_NEW_TAB_HINT}; ${VPN_ONLY_HINT}` : OPENS_IN_NEW_TAB_HINT;
@@ -1692,13 +1697,13 @@ export function otherAppDirectoryEntries(
         id: otherAppItemId(app.id),
         title: app.vpnOnly ? `${name}${VPN_ONLY_SUFFIX}` : name,
         label: `Open ${name}`,
-        hint: `${app.hint}. ${opens}.`,
+        hint: inApp ? `${app.hint}.` : `${app.hint}. ${opens}.`,
         href,
         icon: app.icon,
         category: OTHER_APP_CATEGORY[app.perspective],
         tags: [app.marketplaceName, "App Marketplace"],
         hasWebApp: true,
-        isExternal: true,
+        isExternal: !inApp,
         keywords: [...new Set([app.label.toLowerCase(), app.marketplaceName.toLowerCase(), ...app.keywords])],
       },
     ];

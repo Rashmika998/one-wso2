@@ -30,7 +30,10 @@ The CSM portal is the first one. One App's side is
 2. **Add it to `OTHER_APPS`** in `webapp/src/constants/otherApps.ts` with the
    same `id` and `perspective`, so it gets a row in that perspective's rail, its
    landing page and Ask Novera search. Once connected, the row routes to
-   `basePath` and turns into a group of the app's own sections.
+   `basePath` and turns into a group of the app's own sections, and its Ask
+   Novera entry opens the app here rather than in a new tab. Its row must be a
+   top-level row of the perspective: the rail looks only at those, so an app
+   placed inside a group gets no menu of its own.
 
 3. **Configure it** in `config.js`:
 

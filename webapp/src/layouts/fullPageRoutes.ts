@@ -16,7 +16,6 @@
 
 import { matchPath } from "react-router";
 import { NOVERA_PATH } from "@features/novera/noveraApp";
-import { embeddedAppForPath } from "@config/microfrontends";
 import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticleView";
 
 /**
@@ -26,22 +25,13 @@ import { isTilArticleSearch, TIL_FEED_PATH } from "@features/til/util/tilArticle
  * and the session-expired prompt.
  *
  * Today that is a Today I Learned entry read as an article
- * (`/knowledge/today-i-learned/<id>?view=article`). A microfrontend is one
- * too, but only when its build cannot fill this shell: see isEmbeddedAppLocation.
+ * (`/knowledge/today-i-learned/<id>?view=article`).
  */
 export function isFullPageLocation(location: { pathname: string; search: string }): boolean {
   return (
     matchPath(`${TIL_FEED_PATH}/:id`, location.pathname) !== null &&
     isTilArticleSearch(location.search)
   );
-}
-
-/**
- * Whether the location is at or under the path an EMBEDDED_APPS entry is
- * mounted at (CSM at `/csm`), whether or not that app is connected.
- */
-export function isEmbeddedAppLocation(location: { pathname: string }): boolean {
-  return embeddedAppForPath(location.pathname) !== undefined;
 }
 
 /**

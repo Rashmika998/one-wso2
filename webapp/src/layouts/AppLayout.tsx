@@ -156,7 +156,7 @@ export default function AppLayout(): JSX.Element {
               flexDirection: "column",
               // A page that fills the area (Novera, or an app loaded from its own
               // deployment) lays itself out in it and scrolls its own parts; see
-              // isEdgeToEdgeLocation and isEmbeddedAppLocation.
+              // isEdgeToEdgeLocation and embeddedAppForPath.
               ...(isEdgeToEdgeLocation(location) || embedded
                 ? { position: "relative", overflow: "hidden", p: 0 }
                 : { overflow: "auto", p: 3 }),

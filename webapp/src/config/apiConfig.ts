@@ -1931,10 +1931,13 @@ export const otherAppPaths: Readonly<Record<string, string>> = Object.fromEntrie
 
 // CSM's entry (see microfrontends.ts), by the names the rest of the app already uses for it.
 const CSM_APP = EMBEDDED_APPS.find((app) => app.id === "csm");
+/** Where CSM's remoteEntry.js is served; empty when it is not set. */
 export const csmRemoteEntryUrl: string = CSM_APP?.remoteEntryUrl ?? "";
+/** Whether CSM is configured to load inside One WSO2. */
 export function isCsmRemoteConfigured(): boolean {
   return Boolean(csmRemoteEntryUrl);
 }
+/** Where CSM is mounted in One WSO2. */
 export const CSM_BASE_PATH = CSM_APP?.basePath ?? "/csm";
 
 // Infra Portal backend (infra-operations/apps/infra-portal/backend).

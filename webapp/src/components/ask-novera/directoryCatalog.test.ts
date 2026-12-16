@@ -76,6 +76,16 @@ describe("otherAppDirectoryEntries", () => {
     );
   });
 
+  it("opens an app loaded inside One WSO2 on its own page, not in a new tab", () => {
+    const [netsuite] = otherAppDirectoryEntries({ netsuite: "https://netsuite.example" }, { netsuite: "/netsuite" });
+    expect(netsuite).toMatchObject({ id: "other-app-netsuite", href: "/netsuite", isExternal: false });
+    expect(netsuite.hint).toBe("The finance system.");
+  });
+
+  it("lists an app loaded inside One WSO2 even with no outside address", () => {
+    expect(otherAppDirectoryEntries({}, { netsuite: "/netsuite" }).map((entry) => entry.id)).toEqual(["other-app-netsuite"]);
+  });
+
   // The CSM portal already has "Customer Success Management (CSM)" in search.
   it("adds no second search entry for the CSM portal", () => {
     expect(otherAppDirectoryEntries({ csm: "https://csm.example" })).toEqual([]);

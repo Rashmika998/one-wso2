@@ -303,7 +303,7 @@ export const embeddedApp = {
     const valid = validNavItems(items);
     if (valid) update({ defaultNavs: { ...state.defaultNavs, [appId]: valid } });
   },
-  // Any call, even null, says the app answers searches (see `searchable`).
+  /** Stores the open app's search results; any call, even null, marks the app as answering searches. */
   setSearch: (search: EmbeddedSearchResults | null) => update({ search: validSearchResults(search), searchable: true }),
   /** Sets the open page's name. */
   setPageTitle: (pageTitle: string | null) => {

@@ -56,7 +56,7 @@ const MODIFIERS: NonNullable<PopperProps["modifiers"]> = [
   },
 ];
 
-/** Icon and name of each kind of result CSM's search hands back. */
+/** Icon and name of each kind of result a loaded app's search hands back. */
 const EMBEDDED_KINDS: Record<EmbeddedSearchResultKind, { icon: ComponentType<{ size?: number }>; name: string }> = {
   case: { icon: FileTextIcon, name: "Case" },
   incident: { icon: TriangleAlertIcon, name: "Incident" },

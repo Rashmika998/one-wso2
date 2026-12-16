@@ -15,7 +15,7 @@
 // under the License.
 
 import { describe, expect, it } from "vitest";
-import { isEdgeToEdgeLocation, isEmbeddedAppLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
+import { isEdgeToEdgeLocation, isFullPageLocation, isRaillessLocation } from "./fullPageRoutes";
 
 describe("isFullPageLocation", () => {
   it("drops the shell for an entry read as an article", () => {
@@ -30,19 +30,6 @@ describe("isFullPageLocation", () => {
   it("keeps the shell for CSM, which fills it instead", () => {
     expect(isFullPageLocation({ pathname: "/csm", search: "" })).toBe(false);
     expect(isFullPageLocation({ pathname: "/csm/cases/123", search: "?tab=activity" })).toBe(false);
-  });
-});
-
-describe("isEmbeddedAppLocation", () => {
-  it("is CSM and every page under it", () => {
-    expect(isEmbeddedAppLocation({ pathname: "/csm" })).toBe(true);
-    expect(isEmbeddedAppLocation({ pathname: "/csm/" })).toBe(true);
-    expect(isEmbeddedAppLocation({ pathname: "/csm/cases/123" })).toBe(true);
-  });
-
-  it("is not a path that only starts with the same letters", () => {
-    expect(isEmbeddedAppLocation({ pathname: "/csmx" })).toBe(false);
-    expect(isEmbeddedAppLocation({ pathname: "/customer-success" })).toBe(false);
   });
 
   it("keeps it everywhere else, even with the same parameter", () => {
