@@ -16,6 +16,7 @@
 
 import type { PerspectiveSection } from "@constants/perspectives";
 import type { EmbeddedNavItem } from "@/remotes/embeddedApp";
+import { safeIcon } from "@/remotes/SafeIcon";
 
 /** A loaded app's menu, with where the app is mounted. */
 export interface EmbeddedMenu {
@@ -63,7 +64,8 @@ export function withEmbeddedMenu(
             id: `${section.id}.${item.id}`,
             label: item.label,
             // Both apps draw icons from the same library, so CSM's icon is drawn as it is.
-            icon: item.icon as PerspectiveSection["icon"],
+            // Drawn guarded: the rail sits outside any page error boundary.
+            icon: item.icon ? (safeIcon(item.icon) as PerspectiveSection["icon"]) : undefined,
             path: `${menu.basePath}${item.path}`,
           })),
         };

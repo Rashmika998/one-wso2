@@ -17,6 +17,8 @@
 import { Typography, UserMenu } from "@wso2/oxygen-ui";
 import { useEmbeddedApp } from "@/remotes/embeddedApp";
 import { EMBEDDED_APPS } from "@config/microfrontends";
+import { safeIcon } from "@/remotes/SafeIcon";
+import { createElement } from "react";
 import { CompassIcon, LogOutIcon, UserRoundIcon } from "@wso2/oxygen-ui-icons-react";
 import { useTour } from "@features/tour/tourContext";
 import { useAsgardeo } from "@asgardeo/react";
@@ -121,7 +123,7 @@ export default function UserProfileMenu() {
         ...embeddedItems.map((item) => (
           <UserMenu.Item
             key={`embedded-${item.id}`}
-            icon={item.icon ? <item.icon size={18} /> : undefined}
+            icon={item.icon ? createElement(safeIcon(item.icon), { size: 18 }) : undefined}
             label={item.label}
             onClick={item.onSelect}
           />

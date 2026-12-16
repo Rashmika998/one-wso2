@@ -29,7 +29,9 @@ import { allowedTokenRequest } from "./tokenRequest";
 import { exitPath } from "./exitPath";
 import { appMoved, useFollowHostMoves } from "./routerSync";
 import {
+  createPublisher,
   embeddedApp,
+  type EmbeddedPublisher,
   type EmbeddedMenuItem,
   type EmbeddedNavItem,
   type EmbeddedSearchResults,
@@ -65,17 +67,24 @@ interface RemoteAppProps {
   };
 }
 
-// The same object for every render, so the app's subscriptions are not redone.
-const shell: RemoteAppProps["host"]["shell"] = {
-  subscribe: embeddedApp.subscribe,
-  getSnapshot: () => embeddedApp.getState().view,
-  setNav: embeddedApp.setNav,
-  setSearchResults: embeddedApp.setSearch,
-  setPageTitle: embeddedApp.setPageTitle,
-  setAccountMenu: embeddedApp.setAccountMenu,
-  // The app moved: this app's router follows, and with it the top bar, rail and pin button.
-  locationChanged: () => appMoved(),
-};
+/**
+ * The shell handed to one mount of an app: reading goes to the shared store,
+ * reporting through this mount's own publisher, which is retired when the
+ * page closes (see createPublisher). Made once per mount, so the app's
+ * subscriptions are not redone on every render.
+ */
+function createShell(publisher: EmbeddedPublisher): RemoteAppProps["host"]["shell"] {
+  return {
+    subscribe: embeddedApp.subscribe,
+    getSnapshot: () => embeddedApp.getState().view,
+    setNav: publisher.setNav,
+    setSearchResults: publisher.setSearchResults,
+    setPageTitle: publisher.setPageTitle,
+    setAccountMenu: publisher.setAccountMenu,
+    // The app moved: this app's router follows, and with it the top bar, rail and pin button.
+    locationChanged: () => appMoved(),
+  };
+}
 
 // One lazy component per connected app, made once at load, so a revisit does
 // not load it again. Nothing is fetched until it first renders.
@@ -100,11 +109,18 @@ export default function EmbeddedAppPage({ app }: { app: EmbeddedAppConfig }) {
   const navigate = useNavigate();
   const { getAccessToken } = useAsgardeo();
   const [appSwitcherAnchor, setAppSwitcherAnchor] = useState<HTMLElement | null>(null);
+  // This mount's own way of reporting to the shell, retired when the page closes.
+  const [publisher] = useState(createPublisher);
+  const [shell] = useState(() => createShell(publisher));
   // Whose entries the top bar, rail and account menu show while this page is open.
   useLayoutEffect(() => {
+    publisher.revive();
     embeddedApp.setActiveApp(app.id);
-    return () => embeddedApp.setActiveApp(null);
-  }, [app.id]);
+    return () => {
+      publisher.retire();
+      embeddedApp.setActiveApp(null);
+    };
+  }, [app.id, publisher]);
   // The app draws with this app's theme: both set the page's colours, so they
   // must agree. A layout effect, so a theme switch reaches it before the next paint.
   const { themeKey } = useThemePreference();
@@ -129,7 +145,7 @@ export default function EmbeddedAppPage({ app }: { app: EmbeddedAppConfig }) {
         exchangeTokens(allowedTokenRequest(request, app), getAccessToken),
       shell,
     }),
-    [app, navigate, getAccessToken, appSwitcherAnchor],
+    [app, navigate, getAccessToken, appSwitcherAnchor, shell],
   );
   const backLink = (
     <Button size="small" color="inherit" onClick={() => navigate(exitPath(app))}>

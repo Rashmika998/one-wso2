@@ -14,7 +14,7 @@
 // specific language governing permissions and limitations
 // under the License.
 import { describe, expect, it } from "vitest";
-import { embeddedApp, menuFor, validMenuItems, validNavItems, validSearchResults } from "./embeddedApp";
+import { createPublisher, embeddedApp, menuFor, validMenuItems, validNavItems, validSearchResults } from "./embeddedApp";
 
 describe("embeddedApp", () => {
   it("offers an app's search only once the app has answered one", () => {
@@ -94,7 +94,13 @@ describe("what the open app handed over", () => {
   it("rejects an icon React cannot draw", () => {
     expect(validNavItems([{ ...item, icon: {} }])).toBeNull();
     expect(validNavItems([{ ...item, icon: () => null }])).not.toBeNull();
-    expect(validNavItems([{ ...item, icon: { $$typeof: Symbol.for("react.memo") } }])).not.toBeNull();
+    // A memo or forwardRef must have something inside to draw.
+    expect(validNavItems([{ ...item, icon: { $$typeof: Symbol.for("react.memo") } }])).toBeNull();
+    expect(validNavItems([{ ...item, icon: { $$typeof: Symbol.for("react.forward_ref") } }])).toBeNull();
+    expect(validNavItems([{ ...item, icon: { $$typeof: Symbol.for("react.memo"), type: () => null } }])).not.toBeNull();
+    const forwardRef = { $$typeof: Symbol.for("react.forward_ref"), render: () => null };
+    expect(validNavItems([{ ...item, icon: forwardRef }])).not.toBeNull();
+    expect(validNavItems([{ ...item, icon: { $$typeof: Symbol.for("react.memo"), type: forwardRef } }])).not.toBeNull();
   });
 
   it("clears everything the app handed over when the open app changes", () => {
@@ -106,5 +112,42 @@ describe("what the open app handed over", () => {
     embeddedApp.setActiveApp(null);
     const s = embeddedApp.getState();
     expect([s.nav, s.search, s.pageTitle, s.accountMenu, s.searchable]).toEqual([null, null, null, null, false]);
+  });
+});
+
+describe("opening and closing an app's page", () => {
+  const item = { id: "dashboard", label: "Dashboards", path: "/dashboard" };
+
+  it("keeps what a revisited app registered before its page marked it open", () => {
+    embeddedApp.setActiveApp(null);
+    // A cached app's own effects run before the page's: it registers first.
+    embeddedApp.setNav([item]);
+    embeddedApp.setActiveApp("csm");
+    expect(embeddedApp.getState().nav).toEqual([item]);
+  });
+
+  it("ignores reports from a mount whose page has closed", () => {
+    embeddedApp.setActiveApp(null);
+    const earlier = createPublisher();
+    embeddedApp.setActiveApp("csm");
+    earlier.retire();
+    embeddedApp.setActiveApp(null);
+    const current = createPublisher();
+    embeddedApp.setActiveApp("csm");
+    current.setPageTitle("Support");
+    // The earlier mount's search finishing late does not land.
+    earlier.setPageTitle("Dashboards");
+    earlier.setAccountMenu([{ id: "p", label: "Profile", onSelect: () => {} }]);
+    expect(embeddedApp.getState().pageTitle).toBe("Support");
+    expect(embeddedApp.getState().accountMenu).toBeNull();
+  });
+
+  it("lets a publisher report again after it is revived (development's double mount)", () => {
+    embeddedApp.setActiveApp("csm");
+    const publisher = createPublisher();
+    publisher.retire();
+    publisher.revive();
+    publisher.setPageTitle("Cases");
+    expect(embeddedApp.getState().pageTitle).toBe("Cases");
   });
 });

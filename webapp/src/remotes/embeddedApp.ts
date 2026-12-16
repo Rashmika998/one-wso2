@@ -128,14 +128,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+const FORWARD_REF = Symbol.for("react.forward_ref");
+const MEMO = Symbol.for("react.memo");
+
 /**
- * A component React can render: a function (or class), or one of React's own
- * component objects (memo, forwardRef), which carry a `$$typeof` symbol. Any
- * other object, `{}` say, would throw when rendered.
+ * A component React can render: a function (or class); a forwardRef with its
+ * render function; or a memo wrapping any of these, followed down the chain.
+ * Any other object, `{}` or a memo with nothing inside, would throw when drawn.
+ * (Drawing is also guarded, see safeIcon, as a shape says nothing of a throw.)
  */
+function isComponent(value: unknown, depth = 0): boolean {
+  if (typeof value === "function") return true;
+  if (!isRecord(value) || depth > 8) return false;
+  if (value.$$typeof === FORWARD_REF) return typeof value.render === "function";
+  if (value.$$typeof === MEMO) return isComponent(value.type, depth + 1);
+  return false;
+}
+
 function isIconOrAbsent(value: unknown): boolean {
-  if (value === undefined || typeof value === "function") return true;
-  return isRecord(value) && typeof value.$$typeof === "symbol";
+  return value === undefined || isComponent(value);
 }
 
 function isNavItem(value: unknown): value is EmbeddedNavItem {
@@ -218,11 +229,21 @@ function subscribe(listener: () => void): () => void {
 export const embeddedApp = {
   getState: (): EmbeddedState => state,
   subscribe,
+  /**
+   * Marks whose page is open. Opening keeps what the app has already handed
+   * over: a cached app registers in its own effects, which run before this
+   * page's, so clearing on open would drop them. Closing (null), or a switch
+   * straight to another app, clears everything the app handed over, so nothing
+   * outlives it even when its own cleanup does not run (an account-menu entry
+   * pointing into an unmounted app, say). Late reports from a closed app are
+   * kept out by its publisher being retired (see createPublisher).
+   */
   setActiveApp: (activeAppId: string | null) => {
-    // Everything an app handed over is its own: cleared whenever the open app
-    // changes, so nothing outlives it even when its own cleanup does not run
-    // (an account-menu entry pointing into an unmounted app, say).
     if (state.activeAppId === activeAppId) return;
+    if (activeAppId !== null && state.activeAppId === null) {
+      update({ activeAppId });
+      return;
+    }
     update({
       activeAppId,
       nav: null,
@@ -261,6 +282,46 @@ export const embeddedApp = {
     if (state.view.themeName !== themeName) update({ view: { ...state.view, themeName } });
   },
 };
+
+/** What a mounted app is handed to report through; see createPublisher. */
+export interface EmbeddedPublisher {
+  setNav: (items: EmbeddedNavItem[] | null) => void;
+  setSearchResults: (results: EmbeddedSearchResults | null) => void;
+  setPageTitle: (title: string | null) => void;
+  setAccountMenu: (items: EmbeddedMenuItem[] | null) => void;
+  /** Called when the app's page opens (again, in development's double mount). */
+  revive: () => void;
+  /** Called when the app's page closes: from then on every call is ignored. */
+  retire: () => void;
+}
+
+/**
+ * One mount's way of reporting to the shell. Each time an app's page opens it
+ * gets a new one, and the old one is retired when that page closes, so work
+ * from an earlier mount that finishes late (a search answering after a
+ * revisit, say) cannot overwrite the current mount's entries, or, once a
+ * second app is registered, another app's.
+ */
+export function createPublisher(): EmbeddedPublisher {
+  let retired = false;
+  const live =
+    <A extends unknown[]>(fn: (...args: A) => void) =>
+    (...args: A) => {
+      if (!retired) fn(...args);
+    };
+  return {
+    setNav: live(embeddedApp.setNav),
+    setSearchResults: live(embeddedApp.setSearch),
+    setPageTitle: live(embeddedApp.setPageTitle),
+    setAccountMenu: live(embeddedApp.setAccountMenu),
+    revive: () => {
+      retired = false;
+    },
+    retire: () => {
+      retired = true;
+    },
+  };
+}
 
 /** An app's menu as the rail should list it: live while it runs, else as its deployment lists it. */
 export function menuFor(s: EmbeddedState, appId: string): EmbeddedNavItem[] | null {
