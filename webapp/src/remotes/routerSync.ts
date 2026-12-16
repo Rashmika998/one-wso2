@@ -59,6 +59,13 @@ export function appMoved(location: Address = window.location): void {
  * is not echoed back. Used by the page that renders the app, inside the router.
  */
 export function useFollowHostMoves(): void {
+  // An address announced by an earlier mount says nothing about this one.
+  useEffect(() => {
+    appAddress = null;
+    return () => {
+      appAddress = null;
+    };
+  }, []);
   const location = useLocation();
   const navigationType = useNavigationType();
   const lastKey = useRef(location.key);

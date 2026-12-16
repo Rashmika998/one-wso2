@@ -77,6 +77,21 @@ describe("router sync", () => {
     expect(popstates).toBe(1);
   });
 
+  it("forgets the app's last address when its page closes, so a later mount is told", () => {
+    const first = render(
+      <MemoryRouter initialEntries={["/csm/dashboard"]}>
+        <Host />
+      </MemoryRouter>,
+    );
+    act(() => appMoved({ pathname: "/csm/cases", search: "", hash: "" }));
+    expect(popstates).toBe(1);
+    first.unmount();
+    renderHost();
+    // A new mount of the app lands on the address the earlier mount ended on.
+    act(() => appMoved({ pathname: "/csm/cases", search: "", hash: "" }));
+    expect(popstates).toBe(2);
+  });
+
   it("announces a move made here exactly once", () => {
     renderHost();
     act(() => {

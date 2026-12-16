@@ -193,7 +193,7 @@ export default function TopBar({
   // when that row is gone, so Enter never opens a row the person did not choose.
   const [seenRowIds, setSeenRowIds] = useState<string[]>([]);
   const rowIds = suggestions.map((s) => s.id);
-  if (seenRowIds.join("\n") !== rowIds.join("\n")) {
+  if (rowIds.length !== seenRowIds.length || rowIds.some((id, i) => id !== seenRowIds[i])) {
     setSeenRowIds(rowIds);
     setActiveIndex(rowIds.indexOf(seenRowIds[activeIndex] ?? ""));
   }
